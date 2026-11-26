@@ -1,0 +1,846 @@
+{
+  "address": "GXKXVbQFSTKTHzG6XRRLy2GXwhKCQsf1saUe4vvgwryf",
+  "metadata": {
+    "name": "milestone_escrow",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Three-party milestone escrow for construction jobs on Solana"
+  },
+  "docs": [
+    "Three-party milestone escrow.",
+    "",
+    "client   -> locks USDC for a job",
+    "contractor -> submits evidence per milestone",
+    "inspector  -> independently attests the work",
+    "",
+    "Funds only move to the contractor after the inspector approves AND either",
+    "the client signs off or the review window elapses."
+  ],
+  "instructions": [
+    {
+      "name": "create_job",
+      "discriminator": [
+        178,
+        130,
+        217,
+        110,
+        100,
+        27,
+        82,
+        119
+      ],
+      "accounts": [
+        {
+          "name": "client",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "job",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "Escrow vault. Owned by the job PDA, so only this program can move funds."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "job_id",
+          "type": "u64"
+        },
+        {
+          "name": "contractor",
+          "type": "pubkey"
+        },
+        {
+          "name": "inspector",
+          "type": "pubkey"
+        },
+        {
+          "name": "amounts",
+          "type": {
+            "vec": "u64"
+          }
+        },
+        {
+          "name": "review_window",
+          "type": "i64"
+        },
+        {
+          "name": "deadline",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "fund_job",
+      "discriminator": [
+        244,
+        198,
+        4,
+        15,
+        41,
+        178,
+        169,
+        187
+      ],
+      "accounts": [
+        {
+          "name": "client",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "job",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "client_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "submit_milestone",
+      "discriminator": [
+        35,
+        96,
+        220,
+        215,
+        102,
+        83,
+        139,
+        52
+      ],
+      "accounts": [
+        {
+          "name": "contractor",
+          "signer": true
+        },
+        {
+          "name": "job",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        },
+        {
+          "name": "evidence_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "evidence_uri",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "attest_milestone",
+      "discriminator": [
+        229,
+        167,
+        0,
+        150,
+        64,
+        211,
+        237,
+        151
+      ],
+      "accounts": [
+        {
+          "name": "inspector",
+          "signer": true
+        },
+        {
+          "name": "job",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        },
+        {
+          "name": "approve",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "approve_milestone",
+      "discriminator": [
+        145,
+        85,
+        92,
+        60,
+        50,
+        130,
+        219,
+        106
+      ],
+      "accounts": [
+        {
+          "name": "client",
+          "signer": true
+        },
+        {
+          "name": "job",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "release_milestone",
+      "discriminator": [
+        56,
+        2,
+        199,
+        164,
+        184,
+        108,
+        167,
+        222
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Anyone can trigger a release once the conditions are met."
+          ],
+          "signer": true
+        },
+        {
+          "name": "job",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "contractor_token",
+          "docs": [
+            "Must belong to the contractor recorded on the job, so a caller can't redirect funds."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "reclaim_remaining",
+      "discriminator": [
+        163,
+        109,
+        151,
+        140,
+        104,
+        19,
+        72,
+        198
+      ],
+      "accounts": [
+        {
+          "name": "client",
+          "signer": true
+        },
+        {
+          "name": "job",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "client_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Job",
+      "discriminator": [
+        75,
+        124,
+        80,
+        203,
+        161,
+        180,
+        202,
+        80
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "Job",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "client",
+            "type": "pubkey"
+          },
+          {
+            "name": "contractor",
+            "type": "pubkey"
+          },
+          {
+            "name": "inspector",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "job_id",
+            "type": "u64"
+          },
+          {
+            "name": "total_amount",
+            "type": "u64"
+          },
+          {
+            "name": "released_amount",
+            "type": "u64"
+          },
+          {
+            "name": "refunded_amount",
+            "type": "u64"
+          },
+          {
+            "name": "review_window",
+            "docs": [
+              "Seconds after inspector approval after which anyone may release without client sign-off."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "deadline",
+            "docs": [
+              "After this unix timestamp the client may reclaim unfinished milestones."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "milestone_count",
+            "type": "u8"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "JobStatus"
+              }
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "vault_bump",
+            "type": "u8"
+          },
+          {
+            "name": "milestones",
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "Milestone"
+                  }
+                },
+                6
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "JobStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Created"
+          },
+          {
+            "name": "Active"
+          },
+          {
+            "name": "Completed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Milestone",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "amount",
+            "docs": [
+              "USDC base units payable for this milestone."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "MilestoneStatus"
+              }
+            }
+          },
+          {
+            "name": "client_approved",
+            "docs": [
+              "Client has signed off (can speed up release, never replaces the inspector)."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "evidence_hash",
+            "docs": [
+              "SHA-256 of the evidence bundle (photos, BOQ line, report)."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "evidence_uri",
+            "docs": [
+              "Where the evidence bundle lives (e.g. IPFS / storage URL)."
+            ],
+            "type": "string"
+          },
+          {
+            "name": "submitted_at",
+            "type": "i64"
+          },
+          {
+            "name": "attested_at",
+            "docs": [
+              "When the inspector approved. Starts the review window."
+            ],
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MilestoneStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Pending"
+          },
+          {
+            "name": "Submitted"
+          },
+          {
+            "name": "Approved"
+          },
+          {
+            "name": "Rejected"
+          },
+          {
+            "name": "Released"
+          },
+          {
+            "name": "Cancelled"
+          }
+        ]
+      }
+    },
+    {
+      "name": "JobCreated",
+      "type": {
+        "fields": [
+          {
+            "name": "job",
+            "type": "pubkey"
+          },
+          {
+            "name": "client",
+            "type": "pubkey"
+          },
+          {
+            "name": "contractor",
+            "type": "pubkey"
+          },
+          {
+            "name": "inspector",
+            "type": "pubkey"
+          },
+          {
+            "name": "total_amount",
+            "type": "u64"
+          },
+          {
+            "name": "milestone_count",
+            "type": "u8"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "JobFunded",
+      "type": {
+        "fields": [
+          {
+            "name": "job",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "MilestoneAttested",
+      "type": {
+        "fields": [
+          {
+            "name": "job",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u8"
+          },
+          {
+            "name": "approved",
+            "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "MilestoneClientApproved",
+      "type": {
+        "fields": [
+          {
+            "name": "job",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u8"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "MilestoneReleased",
+      "type": {
+        "fields": [
+          {
+            "name": "job",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "MilestoneSubmitted",
+      "type": {
+        "fields": [
+          {
+            "name": "job",
+            "type": "pubkey"
+          },
+          {
+            "name": "index",
+            "type": "u8"
+          },
+          {
+            "name": "evidence_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "evidence_uri",
+            "type": "string"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "RemainingReclaimed",
+      "type": {
+        "fields": [
+          {
+            "name": "job",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    }
+  ],
+  "events": [
+    {
+      "discriminator": [
+        48,
+        110,
+        162,
+        177,
+        67,
+        74,
+        159,
+        131
+      ],
+      "name": "JobCreated"
+    },
+    {
+      "discriminator": [
+        109,
+        177,
+        206,
+        113,
+        255,
+        142,
+        11,
+        19
+      ],
+      "name": "JobFunded"
+    },
+    {
+      "discriminator": [
+        69,
+        239,
+        93,
+        123,
+        76,
+        100,
+        157,
+        101
+      ],
+      "name": "MilestoneAttested"
+    },
+    {
+      "discriminator": [
+        114,
+        97,
+        21,
+        196,
+        120,
+        112,
+        206,
+        27
+      ],
+      "name": "MilestoneClientApproved"
+    },
+    {
+      "discriminator": [
+        49,
+        225,
+        91,
+        223,
+        34,
+        165,
+        109,
+        181
+      ],
+      "name": "MilestoneReleased"
+    },
+    {
+      "discriminator": [
+        242,
+        19,
+        75,
+        99,
+        12,
+        28,
+        19,
+        33
+      ],
+      "name": "MilestoneSubmitted"
+    },
+    {
+      "discriminator": [
+        47,
+        89,
+        179,
+        20,
+        101,
+        153,
+        2,
+        42
+      ],
+      "name": "RemainingReclaimed"
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "InvalidMilestoneCount",
+      "msg": "Milestone count must be between 1 and 6"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidAmount",
+      "msg": "Milestone amounts must be greater than zero"
+    },
+    {
+      "code": 6002,
+      "name": "InvalidReviewWindow",
+      "msg": "Review window is out of range"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidDeadline",
+      "msg": "Deadline must be in the future"
+    },
+    {
+      "code": 6004,
+      "name": "RolesMustBeDistinct",
+      "msg": "Client, contractor and inspector must be three different wallets"
+    },
+    {
+      "code": 6005,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6006,
+      "name": "Unauthorized",
+      "msg": "Signer is not authorized for this action"
+    },
+    {
+      "code": 6007,
+      "name": "InvalidJobStatus",
+      "msg": "Job is not in the right state for this action"
+    },
+    {
+      "code": 6008,
+      "name": "InvalidMilestoneIndex",
+      "msg": "Milestone index out of range"
+    },
+    {
+      "code": 6009,
+      "name": "InvalidMilestoneStatus",
+      "msg": "Milestone is not in the right state for this action"
+    },
+    {
+      "code": 6010,
+      "name": "OutOfOrder",
+      "msg": "Previous milestone must be released first"
+    },
+    {
+      "code": 6011,
+      "name": "EmptyEvidenceHash",
+      "msg": "Evidence hash cannot be empty"
+    },
+    {
+      "code": 6012,
+      "name": "EvidenceUriTooLong",
+      "msg": "Evidence URI is too long"
+    },
+    {
+      "code": 6013,
+      "name": "NotInspectorApproved",
+      "msg": "Inspector has not approved this milestone"
+    },
+    {
+      "code": 6014,
+      "name": "ReviewWindowOpen",
+      "msg": "Review window is still open and the client has not approved"
+    },
+    {
+      "code": 6015,
+      "name": "DeadlineNotReached",
+      "msg": "Job deadline has not passed yet"
+    },
+    {
+      "code": 6016,
+      "name": "NothingToReclaim",
+      "msg": "Nothing to reclaim"
+    }
+  ]
+}
