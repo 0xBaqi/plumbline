@@ -4,6 +4,7 @@ import { useAnchorWallet, useConnection, useWallet } from "@solana/wallet-adapte
 import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { PublicKey } from "@solana/web3.js";
 import * as E from "./escrow";
+import * as B from "./backend";
 
 // ---- tiny hash router ------------------------------------------------------
 function useRoute() {
@@ -29,22 +30,6 @@ const fmtDuration = (s: number) => {
   if (s <= 0) return "now";
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
   return [d && `${d}d`, h && `${h}h`, `${m}m`].filter(Boolean).join(" ");
-};
-
-const LABELS_KEY = (job: string) => `escrow-labels:${job}`;
-const getLabels = (job: string): string[] => {
-  try {
-    return JSON.parse(localStorage.getItem(LABELS_KEY(job)) || "[]");
-  } catch {
-    return [];
-  }
-};
-const saveLabels = (job: string, labels: string[]) => {
-  try {
-    localStorage.setItem(LABELS_KEY(job), JSON.stringify(labels));
-  } catch {
-    /* storage unavailable: labels just fall back to defaults */
-  }
 };
 
 const STATUS_TEXT: Record<E.MilestoneStatus, string> = {
@@ -156,7 +141,7 @@ function Home() {
         <h1>Pay for construction work only when it's verified.</h1>
         <p>
           The client locks USDC per milestone. The contractor submits evidence. An independent inspector
-          attests the work before a single naira-worth moves. No more paying for a roof that was never built.
+          attests the work before a single dollar moves. No more paying for a roof that was never built.
         </p>
         <div className="flow">
           <div><b>1</b> Client locks USDC</div>
@@ -242,10 +227,12 @@ function CreateJob({ run }: { run: Run }) {
   const [mint, setMint] = useState(E.DEVNET_USDC.toBase58());
   const [reviewHours, setReviewHours] = useState("48");
   const [deadlineDays, setDeadlineDays] = useState("90");
+  const [title, setTitle] = useState("2-bedroom bungalow");
+  const [site, setSite] = useState("");
   const [rows, setRows] = useState([
-    { label: "Foundation & substructure", amount: "500" },
-    { label: "Blockwork to lintel", amount: "800" },
-    { label: "Roofing", amount: "700" },
+    { label: "Foundation to DPC", boq: "Excavation, blinding, footing concrete, 9\" blockwork to DPC level", amount: "500" },
+    { label: "Blockwork to lintel", boq: "Oversite concrete, 6\" sandcrete blockwork to lintel level, lintel cast", amount: "800" },
+    { label: "Roofing", boq: "Timber trusses, longspan aluminium roofing sheets, fascia", amount: "700" },
   ]);
   const [err, setErr] = useState("");
 
@@ -274,7 +261,11 @@ function CreateJob({ run }: { run: Run }) {
         deadline: Math.floor(Date.now() / 1000) + Math.round(Number(deadlineDays) * 86400),
       });
       created = job;
-      saveLabels(job.toBase58(), rows.map((r) => r.label));
+      await B.saveMeta(job.toBase58(), publicKey.toBase58(), {
+        title: title.trim() || "Untitled project",
+        site: site.trim() || null,
+        milestones: rows.map((r, i) => ({ label: r.label.trim() || `Milestone ${i + 1}`, boq: r.boq.trim() })),
+      });
       return sig;
     });
     if (ok && created) go(`job/${(created as PublicKey).toBase58()}`);
@@ -287,6 +278,10 @@ function CreateJob({ run }: { run: Run }) {
       <h2>New job</h2>
       <p className="muted">You are the client. You'll fund the escrow on the next screen.</p>
 
+      <label>Project</label>
+      <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. 2-bedroom bungalow" />
+      <label>Site location</label>
+      <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="e.g. Ikorodu, Lagos" />
       <label>Contractor wallet</label>
       <input value={contractor} onChange={(e) => setContractor(e.target.value)} placeholder="Wallet that gets paid" />
       <label>Inspector wallet</label>
@@ -318,10 +313,16 @@ function CreateJob({ run }: { run: Run }) {
               ✕
             </button>
           )}
+          <input
+            className="boq"
+            value={r.boq}
+            onChange={(e) => setRows(rows.map((x, j) => (j === idx ? { ...x, boq: e.target.value } : x)))}
+            placeholder="Scope / BOQ items the inspector and AI check against"
+          />
         </div>
       ))}
       {rows.length < 6 && (
-        <button className="ghost" onClick={() => setRows([...rows, { label: "", amount: "" }])}>
+        <button className="ghost" onClick={() => setRows([...rows, { label: "", boq: "", amount: "" }])}>
           + Add milestone
         </button>
       )}
@@ -337,6 +338,9 @@ function CreateJob({ run }: { run: Run }) {
         <input value={mint} onChange={(e) => setMint(e.target.value)} />
       </details>
 
+      {!B.backendReady && (
+        <p className="muted small">Backend not configured: milestone descriptions are only saved in this browser.</p>
+      )}
       {err && <p className="error">{err}</p>}
       <button className="primary" onClick={submit}>
         Create job
@@ -351,6 +355,7 @@ function JobView({ address, run }: { address: string; run: Run }) {
   const { publicKey } = useWallet();
   const now = useNow();
   const [job, setJob] = useState<E.Job | null>(null);
+  const [meta, setMeta] = useState<B.JobMeta | null>(null);
   const [err, setErr] = useState("");
 
   const jobKey = useMemo(() => {
@@ -364,8 +369,10 @@ function JobView({ address, run }: { address: string; run: Run }) {
   const refresh = useCallback(async () => {
     if (!program || !jobKey) return;
     try {
-      setJob(await E.fetchJob(program, jobKey));
+      const j = await E.fetchJob(program, jobKey);
+      setJob(j);
       setErr("");
+      B.loadMeta(j.address.toBase58(), j.client.toBase58()).then(setMeta).catch(() => {});
     } catch (e) {
       setErr(E.errMsg(e));
     }
@@ -381,7 +388,6 @@ function JobView({ address, run }: { address: string; run: Run }) {
   if (!job) return <p className="muted center">Loading job…</p>;
 
   const roles = E.rolesOf(job, publicKey);
-  const labels = getLabels(job.address.toBase58());
   const act = async (label: string, fn: () => Promise<string>) => {
     if (await run(label, fn)) await refresh();
   };
@@ -394,7 +400,10 @@ function JobView({ address, run }: { address: string; run: Run }) {
         <div className="job-head">
           <div>
             <span className={`badge ${job.status}`}>{job.status}</span>
-            <h2>{E.fromBase(job.totalAmount)} USDC job</h2>
+            <h2>{meta?.title || "Construction job"}</h2>
+            <p className="muted">
+              {E.fromBase(job.totalAmount)} USDC{meta?.site ? ` · ${meta.site}` : ""}
+            </p>
             <a className="muted" href={explorer("address", job.address.toBase58())} target="_blank" rel="noreferrer">
               {short(job.address)} ↗
             </a>
@@ -461,7 +470,7 @@ function JobView({ address, run }: { address: string; run: Run }) {
             <MilestoneCard
               key={m.index}
               m={m}
-              label={labels[m.index] || `Milestone ${m.index + 1}`}
+              meta={meta?.milestones?.[m.index]}
               job={job}
               roles={roles}
               now={now}
@@ -477,14 +486,15 @@ function JobView({ address, run }: { address: string; run: Run }) {
 
 function MilestoneCard(props: {
   m: E.Milestone;
-  label: string;
+  meta?: B.MilestoneMeta;
   job: E.Job;
   roles: E.Role[];
   now: number;
   program: Program;
   act: (label: string, fn: () => Promise<string>) => Promise<void>;
 }) {
-  const { m, label, job, roles, now, program, act } = props;
+  const { m, meta, job, roles, now, program, act } = props;
+  const label = meta?.label || `Milestone ${m.index + 1}`;
   const { publicKey } = useWallet();
   const [file, setFile] = useState<File | null>(null);
   const [uri, setUri] = useState("");
@@ -513,6 +523,7 @@ function MilestoneCard(props: {
         <div className="step-head">
           <div>
             <h3>{label}</h3>
+            {meta?.boq && <p className="muted small boq-text">{meta.boq}</p>}
             <span className={`badge ${m.status}`}>{STATUS_TEXT[m.status]}</span>
             {m.clientApproved && m.status !== "released" && <span className="badge ok">Client signed off</span>}
           </div>
@@ -528,9 +539,9 @@ function MilestoneCard(props: {
             {m.evidenceUri && (
               <div>
                 <span>Evidence</span>
-                {/^https?:\/\//.test(m.evidenceUri) ? (
-                  <a href={m.evidenceUri} target="_blank" rel="noreferrer">
-                    {m.evidenceUri.slice(0, 48)}
+                {B.evidenceUrl(m.evidenceUri) ? (
+                  <a href={B.evidenceUrl(m.evidenceUri)!} target="_blank" rel="noreferrer">
+                    Open file ↗
                   </a>
                 ) : (
                   <code>{m.evidenceUri.slice(0, 48)}</code>
@@ -550,25 +561,36 @@ function MilestoneCard(props: {
           </div>
         )}
 
+        {m.submittedAt > 0 && <EvidencePreview uri={m.evidenceUri} />}
+        {m.submittedAt > 0 && ["submitted", "approved", "rejected"].includes(m.status) && (
+          <AiPanel job={job} m={m} highlight={roles.includes("inspector")} />
+        )}
+
         {canSubmit && (
           <div className="action">
             <label>Upload evidence (site photos, BOQ extract, report). It's hashed in your browser.</label>
-            <input type="file" onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
+            <input type="file" accept={B.ACCEPTED_EVIDENCE} onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
             {hashHex && <code className="small">SHA-256 {hashHex.slice(0, 24)}…</code>}
-            <input
-              placeholder="Link to the evidence (Drive, IPFS…), optional"
-              value={uri}
-              maxLength={96}
-              onChange={(e) => setUri(e.target.value)}
-            />
+            {!B.backendReady && (
+              <input
+                placeholder="Link to the evidence (Drive, IPFS…), optional"
+                value={uri}
+                maxLength={96}
+                onChange={(e) => setUri(e.target.value)}
+              />
+            )}
             <button
               className="primary"
               disabled={!file}
               onClick={async () => {
-                const h = await E.sha256File(file!);
-                await act("Submitting evidence", () =>
-                  E.submitMilestone(program, job, m.index, h, uri.trim() || `file:${file!.name}`.slice(0, 96))
-                );
+                await act("Submitting evidence", async () => {
+                  const h = await E.sha256File(file!);
+                  const hex = h.map((x) => x.toString(16).padStart(2, "0")).join("");
+                  const evidenceUri = B.backendReady
+                    ? await B.uploadEvidence(job.address.toBase58(), m.index, file!, hex)
+                    : uri.trim() || `file:${file!.name}`.slice(0, 96);
+                  return E.submitMilestone(program, job, m.index, h, evidenceUri);
+                });
               }}
             >
               {m.status === "rejected" ? "Resubmit evidence" : "Submit evidence"}
@@ -612,5 +634,89 @@ function MilestoneCard(props: {
         )}
       </div>
     </li>
+  );
+}
+
+function EvidencePreview({ uri }: { uri: string }) {
+  const url = B.evidenceUrl(uri);
+  if (!url || /\.pdf$/i.test(uri)) return null;
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="preview">
+      <img src={url} alt="Submitted evidence" loading="lazy" />
+    </a>
+  );
+}
+
+const VERDICT_TEXT: Record<B.AiCheck["verdict"], string> = {
+  supported: "Evidence supports this milestone",
+  unclear: "Evidence is inconclusive",
+  mismatch: "Evidence does not match the claim",
+  integrity_failed: "File was changed after submission",
+};
+
+function AiPanel({ job, m, highlight }: { job: E.Job; m: E.Milestone; highlight: boolean }) {
+  const [check, setCheck] = useState<B.AiCheck | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const jobAddr = job.address.toBase58();
+
+  useEffect(() => {
+    setCheck(null);
+    B.latestCheck(jobAddr, m.index, m.evidenceHash).then(setCheck).catch(() => {});
+  }, [jobAddr, m.index, m.evidenceHash]);
+
+  if (!B.backendReady || !m.evidenceUri.startsWith("sb:")) return null;
+
+  const run = async (force: boolean) => {
+    setBusy(true);
+    setErr("");
+    try {
+      setCheck(await B.runAiCheck(jobAddr, m.index, force));
+    } catch (e: any) {
+      setErr(e?.message ?? String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={`ai ${check?.verdict ?? ""} ${highlight ? "hl" : ""}`}>
+      <div className="ai-head">
+        <b>AI evidence check</b>
+        <span className="muted small">Advisory only. The inspector decides.</span>
+      </div>
+      {check ? (
+        <>
+          <div className="ai-verdict">
+            <span className={`badge ${check.verdict}`}>{VERDICT_TEXT[check.verdict]}</span>
+            {check.confidence != null && check.verdict !== "integrity_failed" && (
+              <span className="muted small">{Math.round(check.confidence * 100)}% confidence</span>
+            )}
+            <span className={`small ${check.hash_verified ? "okc" : "badc"}`}>
+              {check.hash_verified ? "✓ File matches on-chain hash" : "✗ File does not match on-chain hash"}
+            </span>
+          </div>
+          {check.observed_stage && (
+            <p className="small">
+              <span className="muted">Evidence shows: </span>
+              {check.observed_stage}
+            </p>
+          )}
+          <ul className="small">
+            {check.reasons.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+          <button className="ghost small" disabled={busy} onClick={() => run(true)}>
+            {busy ? "Checking…" : "Re-run check"}
+          </button>
+        </>
+      ) : (
+        <button disabled={busy} onClick={() => run(false)}>
+          {busy ? "Checking evidence…" : "Run AI evidence check"}
+        </button>
+      )}
+      {err && <p className="error small">{err}</p>}
+    </div>
   );
 }

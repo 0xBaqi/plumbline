@@ -38,6 +38,8 @@ Milestone Escrow replaces that trust with a rule enforced on-chain: **no payout 
 |---|---|
 | Devnet | `TODO — paste after anchor deploy` |
 
+Live app: `TODO — Vercel URL`
+
 ## Repo layout
 
 ```
@@ -47,6 +49,9 @@ programs/milestone_escrow/   Anchor program (Rust)
   tests/flow.rs              native integration tests (solana-program-test)
 tests/milestone_escrow.ts    TypeScript tests for anchor test
 app/                         React + Vite frontend (wallet adapter, Anchor client)
+  api/check-evidence.ts      Vercel function: AI evidence check
+  server/                    check logic, providers, unit tests
+supabase/schema.sql          evidence bucket, job descriptions, AI check reports
 ```
 
 ## Run it
@@ -87,18 +92,32 @@ npm run dev
 - reclaim blocked before the deadline, attested work still payable after it
 - reclaim of unverified milestones after the deadline, job marked completed
 
+## AI evidence check
+
+The inspector can run an AI check on any submitted evidence. The server:
+1. reads the milestone from the chain (it trusts nothing the browser sends except the job address and index),
+2. downloads the evidence file from storage and recomputes its SHA-256,
+3. stops with **integrity failed** if the file doesn't match the hash the contractor committed on-chain,
+4. otherwise asks a vision model whether the photo or document shows the claimed construction stage, using the milestone's BOQ scope and a reference sequence of Nigerian building stages (foundation → DPC → oversite → lintel → wall plate → roofing),
+5. stores the report so every party sees the same result.
+
+The verdict is **supported**, **unclear** or **mismatch**, with the stage the evidence actually shows and specific observations. It is advisory: it never signs a transaction or moves funds.
+
+Run its tests with `cd app && npx tsx --test server/evidenceCheck.test.ts`.
+
 ## Known limitations (v1)
 
 - **The inspector is trusted.** The client chooses them, so a client and inspector could collude. v2: inspector staking and slashing, and a reputation record of past attestations.
 - **No dispute flow yet.** If the inspector rejects work the contractor believes is complete, there is no appeal on-chain.
 - **Evidence lives off-chain.** Only its hash is on-chain, which proves the evidence wasn't swapped after submission but not that it's genuine.
-- Milestone labels are stored in the browser for now, not on-chain.
+- Milestone descriptions live in Supabase, not on-chain. The app only shows a description if it was registered by the job's on-chain client.
+- The AI can't confirm where or when a photo was taken. That's the inspector's job on site.
 
 ## Roadmap
 
-- AI evidence check: compare site photos and the BOQ line against the claimed milestone and flag mismatches for the inspector. Advisory only; it never moves funds.
 - Dispute and appeal with a second inspector.
-- Evidence storage in Supabase or IPFS.
+- Hash the milestone descriptions into the job account so they're tamper-evident.
+- EXIF and geotag checks on site photos.
 - Inspector registry with stake and track record.
 
 ## License

@@ -133,3 +133,35 @@ summary { cursor: pointer; color: var(--muted); }
   display: flex; gap: 14px; align-items: center; cursor: pointer; max-width: 92vw; box-shadow: 0 8px 30px #0008;
 }
 .toast.err { border-color: #5a2a2a; color: #ffb3b3; }
+
+/* backend features */
+.milestone-row { flex-wrap: wrap; }
+.milestone-row .boq { flex-basis: 100%; margin: 0 0 12px 30px; font-size: 0.85rem; }
+.boq-text { margin: 2px 0 6px; max-width: 560px; }
+.preview { display: block; margin-top: 12px; }
+.preview img { max-width: 100%; max-height: 260px; border-radius: 10px; border: 1px solid var(--line); object-fit: cover; }
+.ai { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: #12151b; }
+.ai.hl { border-color: #3a4150; }
+.ai.supported { border-color: #1f5a41; }
+.ai.mismatch, .ai.integrity_failed { border-color: #5a2a2a; }
+.ai.unclear { border-color: #5c4420; }
+.ai-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ai-verdict { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ai ul { margin: 8px 0; padding-left: 18px; color: #c9d1e0; }
+.badge.supported { color: var(--ok); border-color: #1f5a41; text-transform: none; }
+.badge.mismatch, .badge.integrity_failed { color: var(--bad); border-color: #5a2a2a; text-transform: none; }
+.badge.unclear { color: var(--warn); border-color: #5c4420; text-transform: none; }
+.okc { color: var(--ok); }
+.badc { color: var(--bad); }
+
+/* wallet button in brand colours */
+.wallet-adapter-button-trigger, .wallet-adapter-button {
+  background: #232834 !important; border: 1px solid var(--line) !important; height: 40px !important;
+  font-family: inherit !important; font-size: 0.9rem !important; padding: 0 14px !important; white-space: nowrap; border-radius: 8px !important;
+}
+.wallet-adapter-button:not([disabled]):hover { background: #2b3140 !important; }
+@media (max-width: 640px) {
+  .pill { display: none; }
+  .brand { font-size: 1rem; }
+  .wallet-adapter-button-trigger { font-size: 0.8rem !important; padding: 0 10px !important; }
+}
