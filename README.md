@@ -55,6 +55,27 @@ Live jobs with real evidence and AI checks (reproduce with `scripts/live-e2e.ts`
 
 These automated runs use a 6-decimal test token in place of devnet USDC, and the app labels them "test USDC".
 
+## Blink: pay the contractor from anywhere
+
+Releasing a milestone is permissionless: once the inspector approved it and the client signed off (or the review
+window passed), anyone may trigger the payout, and the program only ever pays the contractor recorded on the job.
+That makes it safe to share as a [Solana Action](https://solana.com/docs/advanced/actions) (Blink):
+
+```
+GET  https://plumbline.baronal.xyz/api/actions/release?job=<job>          → card with a button per payable milestone
+POST https://plumbline.baronal.xyz/api/actions/release?job=<job>&index=N  → unsigned transaction for the visitor's wallet
+```
+
+Try it on a live job with a milestone ready to pay:
+[dial.to → Office block, Yaba](https://dial.to/?action=solana-action:https%3A%2F%2Fplumbline.baronal.xyz%2Fapi%2Factions%2Frelease%3Fjob%3DFzAUBkwVM9JfNsfCkf7NnsYpRFMKkS46BYgfBVXYatSw&cluster=devnet).
+Milestone 1 of that job was paid through the Blink by a wallet unrelated to the job (`scripts/blink-e2e.ts`).
+Approved milestones in the app show an "Open as Blink" button.
+
+## Closing jobs
+
+`close_job` closes a job that holds no money (never funded, or every milestone paid/refunded) and returns the
+rent of the job account and its vault to the client. A funded, unfinished job can never be closed.
+
 ## Repo layout
 
 ```
@@ -79,8 +100,8 @@ The program pins `rust-version = 1.84` (Solana platform-tools' Rust) and `.cargo
 # Program
 yarn install
 anchor build
-anchor test --skip-build    # 9 tests on a local validator with the compiled program
-(cd tests-native && cargo test)   # 3 fast native tests
+anchor test --skip-build    # 11 tests on a local validator with the compiled program
+(cd tests-native && cargo test)   # 4 fast native tests
 
 # Deploy
 solana config set --url devnet

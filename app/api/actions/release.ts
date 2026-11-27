@@ -106,7 +106,7 @@ export async function GET(request: Request): Promise<Response> {
     icon: `${url.origin}/blink.png`,
     title: `Pay the contractor · ${meta?.title || "Plumbline job"}`,
     description:
-      `${fmt(state.total)} ${unit} in escrow on Solana devnet, ${paid}/${state.milestones.length} milestones paid` +
+      `${fmt(state.total - state.released - state.refunded)} of ${fmt(state.total)} ${unit} still in escrow on Solana devnet, ${paid}/${state.milestones.length} milestones paid` +
       `${meta?.site ? ` · ${meta.site}` : ""}. An independent inspector approved this work; releasing sends the money ` +
       `straight to the contractor's wallet. Anyone can trigger it, and nobody can redirect it.`,
     label: "Release",
