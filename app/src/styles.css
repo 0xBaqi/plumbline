@@ -22,7 +22,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .shell { max-width: 1120px; margin: 0 auto; padding: 0 20px 40px; }
 header { display: flex; justify-content: space-between; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--line); }
 .brand { font-weight: 700; font-size: 1.1rem; color: var(--text); display: flex; gap: 8px; align-items: center; }
-.logo { color: var(--accent); }
+.logo { display: block; border-radius: 6px; }
 .header-right { display: flex; gap: 12px; align-items: center; }
 .pill { border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; font-size: 0.75rem; color: var(--muted); }
 footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.82rem;

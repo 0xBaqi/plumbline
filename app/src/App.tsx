@@ -97,7 +97,7 @@ export default function App() {
     <div className="shell">
       <header>
         <a className="brand" href="#/">
-          <span className="logo">▣</span> Plumbline
+          <img className="logo" src="/favicon.svg" alt="" width="26" height="26" /> Plumbline
         </a>
         <nav className="header-right">
           <a className="navlink" href="#/how">How it works</a>
@@ -738,7 +738,7 @@ function MilestoneCard(props: {
         )}
 
         {m.submittedAt > 0 && <EvidencePreview uri={m.evidenceUri} />}
-        {m.submittedAt > 0 && ["submitted", "approved", "rejected"].includes(m.status) && (
+        {m.submittedAt > 0 && ["submitted", "approved", "rejected", "released"].includes(m.status) && (
           <AiPanel job={job} m={m} highlight={roles.includes("inspector")} />
         )}
 
@@ -851,6 +851,8 @@ function AiPanel({ job, m, highlight }: { job: E.Job; m: E.Milestone; highlight:
   }, [jobAddr, m.index, m.evidenceHash]);
 
   if (!B.backendReady || !m.evidenceUri.startsWith("sb:")) return null;
+  const settled = m.status === "released";
+  if (settled && !check) return null;
 
   const run = async (force: boolean) => {
     setBusy(true);
@@ -892,9 +894,11 @@ function AiPanel({ job, m, highlight }: { job: E.Job; m: E.Milestone; highlight:
               <li key={i}>{r}</li>
             ))}
           </ul>
-          <button className="ghost small" disabled={busy} onClick={() => run(true)}>
-            {busy ? "Checking…" : "Re-run check"}
-          </button>
+          {!settled && (
+            <button className="ghost small" disabled={busy} onClick={() => run(true)}>
+              {busy ? "Checking…" : "Re-run check"}
+            </button>
+          )}
         </>
       ) : (
         <button disabled={busy} onClick={() => run(false)}>
