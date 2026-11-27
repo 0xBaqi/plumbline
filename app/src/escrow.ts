@@ -216,3 +216,6 @@ export function errMsg(e: any): string {
   if (line) return line.split("Error Message:")[1].trim();
   return e?.message ?? String(e);
 }
+
+/** Display unit: real devnet USDC, or a stand-in test token minted for automated runs. */
+export const unit = (j: { mint: PublicKey }) => (j.mint.equals(DEVNET_USDC) ? "USDC" : "test USDC");

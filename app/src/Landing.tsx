@@ -118,7 +118,8 @@ const ROADMAP = [
   ["Later", "Naira on/off-ramp partners, mainnet launch with a pilot developer, and BOQ import from quantity surveyors' sheets."],
 ];
 
-export const DEMO_JOB = "HUwHiv2D91CdfazzAj7DBu4D2Rj3fNbN8FsSfUVNB1Na";
+const FLAGGED_JOB = "BNA8cKx58nErzP9vGyp7QyxfXRpQxA9uE6GqZ1rGvunp";
+export const DEMO_JOB = "5VcJLHdjtgZwPFTr23eXbuUEr6H7dRGwjsk57hNPRn8D";
 
 const SHORT_STEPS = [
   { n: "1", title: "Lock", body: "Client deposits USDC per milestone into a program-owned vault." },
@@ -203,13 +204,13 @@ export default function Landing({
       <section className="block tight">
         <h2>Proof, not promises</h2>
         <div className="proof">
-          <a href={explorer("address", PROGRAM_ID)} target="_blank" rel="noreferrer">
-            <b>The program</b>
-            <span>Anchor program deployed on Solana devnet ↗</span>
-          </a>
           <a href={`#/job/${DEMO_JOB}`}>
             <b>A live job</b>
             <span>Photo fingerprinted on-chain, AI-checked, inspected, paid</span>
+          </a>
+          <a href={`#/job/${FLAGGED_JOB}`}>
+            <b>A claim the AI flagged</b>
+            <span>"Roofing" claimed with a photo of rebar work: mismatch, 98%</span>
           </a>
           <a href={`#/job/${SETTLED_JOB}`}>
             <b>A rejected-then-paid job</b>

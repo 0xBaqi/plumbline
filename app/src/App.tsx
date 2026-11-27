@@ -249,7 +249,7 @@ function Home() {
                       <span className="muted">{roles.join(" · ")}</span>
                     </div>
                     <b className="card-title">{titles[a] || `Job ${short(a)}`}</b>
-                    <div className="amount">{E.fromBase(j.totalAmount)} USDC</div>
+                    <div className="amount">{E.fromBase(j.totalAmount)} {E.unit(j)}</div>
                     <Progress job={j} />
                     <div className="muted small">
                       {done}/{j.milestones.length} milestones paid
@@ -334,7 +334,7 @@ function LiveJobPreview({ address }: { address: string }) {
           <b>{E.fromBase(inEscrow)}</b>
         </div>
         <div>
-          <span>Total USDC</span>
+          <span>Total {E.unit(job)}</span>
           <b>{E.fromBase(job.totalAmount)}</b>
         </div>
       </div>
@@ -562,7 +562,7 @@ function JobView({ address, run }: { address: string; run: Run }) {
             <span className={`badge ${job.status}`}>{job.status}</span>
             <h2>{meta?.title || "Construction job"}</h2>
             <p className="muted">
-              {E.fromBase(job.totalAmount)} USDC{meta?.site ? ` · ${meta.site}` : ""}
+              {E.fromBase(job.totalAmount)} {E.unit(job)}{meta?.site ? ` · ${meta.site}` : ""}
             </p>
             <a className="muted" href={explorer("address", job.address.toBase58())} target="_blank" rel="noreferrer">
               {short(job.address)} ↗
@@ -610,7 +610,7 @@ function JobView({ address, run }: { address: string; run: Run }) {
 
         {job.status === "created" && roles.includes("client") && (
           <div className="callout">
-            <span>Lock {E.fromBase(job.totalAmount)} USDC into escrow to start the job.</span>
+            <span>Lock {E.fromBase(job.totalAmount)} {E.unit(job)} into escrow to start the job.</span>
             <button className="primary" onClick={() => act("Funding escrow", () => E.fundJob(program, job))}>
               Fund escrow
             </button>
@@ -703,7 +703,7 @@ function MilestoneCard(props: {
             <span className={`badge ${m.status}`}>{STATUS_TEXT[m.status]}</span>
             {m.clientApproved && m.status !== "released" && <span className="badge ok">Client signed off</span>}
           </div>
-          <div className="amount">{E.fromBase(m.amount)} USDC</div>
+          <div className="amount">{E.fromBase(m.amount)} {E.unit(job)}</div>
         </div>
 
         {m.submittedAt > 0 && (
@@ -808,7 +808,7 @@ function MilestoneCard(props: {
               className="primary"
               onClick={() => act("Releasing payment", () => E.releaseMilestone(program, publicKey, job, m.index))}
             >
-              Release {E.fromBase(m.amount)} USDC
+              Release {E.fromBase(m.amount)} {E.unit(job)}
             </button>
           </div>
         )}
