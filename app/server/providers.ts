@@ -31,7 +31,10 @@ async function fetchWithRetry(url: string, init: RequestInit, label: string): Pr
       await new Promise((res) => setTimeout(res, delays[attempt]));
       continue;
     }
-    if (!r.ok) console.warn(`[ai] ${url.replace(/\?key=.*/, "")} -> ${r.status} (attempt ${attempt + 1})`);
+    if (!r.ok) {
+      const body = (await r.clone().text()).replace(/\s+/g, " ").slice(0, 400);
+      console.warn(`[ai] ${url.replace(/\?key=.*/, "")} -> ${r.status} (attempt ${attempt + 1}): ${body}`);
+    }
     if (r.ok || ![429, 500, 503].includes(r.status) || attempt >= delays.length) {
       if (!r.ok) {
         const busy = [429, 503].includes(r.status);
