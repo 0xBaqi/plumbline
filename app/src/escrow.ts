@@ -232,7 +232,14 @@ export function errMsg(e: any): string {
   const logs: string[] | undefined = e?.logs ?? e?.transactionLogs;
   const line = logs?.find((l) => l.includes("Error Message:"));
   if (line) return line.split("Error Message:")[1].trim();
-  return e?.message ?? String(e);
+  const raw = String(e?.message ?? e);
+  // Common devnet setup problems, in words a first-time tester can act on.
+  if (/no record of a prior credit/i.test(raw))
+    return "This wallet has no devnet SOL to pay the network fee. Get some free at faucet.solana.com (choose Devnet), then try again.";
+  if (/insufficient funds/i.test(raw) || logs?.some((l) => /insufficient funds/i.test(l)))
+    return "Not enough devnet USDC in this wallet. Get some free at faucet.circle.com (Solana Devnet), then try again.";
+  if (/user rejected|rejected the request/i.test(raw)) return "You cancelled the transaction in your wallet.";
+  return raw;
 }
 
 /** Display unit: real devnet USDC, or a stand-in test token minted for automated runs. */

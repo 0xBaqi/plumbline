@@ -212,3 +212,14 @@ test("daily cap: returns the last report instead of calling the model again", as
   await assert.rejects(runCheck({ job: JOB, index: 1 }, b.deps), (e: CheckError) => e.status === 429);
   assert.equal(b.calls(), 0);
 });
+
+test("prompt forbids echoing claimed job details as observations", () => {
+  const p = buildPrompt(
+    { title: "2-bedroom bungalow", site: "Ikeja", milestones: [{ label: "Foundation to DPC", boq: "9\" blockwork to DPC" }] } as any,
+    0,
+    1
+  );
+  assert.match(p, /Describe ONLY what is visible/);
+  assert.match(p, /never repeat them back as if you saw them/);
+  assert.match(p, /starter bars or dowels \(not stirrups/);
+});

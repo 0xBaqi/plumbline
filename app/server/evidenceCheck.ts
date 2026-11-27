@@ -122,8 +122,18 @@ Judge strictly:
   signs it's not genuine site evidence (stock photo, rendering, screenshot of another project).
 - "unclear": you can't tell (too dark, too close, partial view, missing scale, document unreadable).
 Point out concrete things you can see (e.g. "trench excavated but no concrete poured", "blockwork
-stops about 6 courses up, no lintel visible"). Do not invent details. You cannot confirm location,
-dates or quantities from a photo; say so if relevant. Mention anything the inspector should check in person.
+stops about 6 courses up, no lintel visible"). You cannot confirm location, dates or quantities from a
+photo; say so if relevant. Mention anything the inspector should check in person.
+
+Rules for "observed_stage" and "reasons":
+- Describe ONLY what is visible in the evidence. The project title, site and scope above tell you what
+  is CLAIMED; never repeat them back as if you saw them. Do not state the building type, number of rooms,
+  wall thickness, mix or location unless it is plainly readable in the evidence itself.
+- Use correct construction terms, and fall back to a plain description when unsure. Bars projecting from
+  blockwork or a footing are starter bars or dowels (not stirrups; stirrups are the links inside a beam
+  or column cage).
+- When the evidence supports the claim, say which visible features support it; when something required
+  by the scope is not visible, say so plainly rather than assuming it.
 
 Respond with ONLY a JSON object:
 {"verdict": "supported" | "unclear" | "mismatch",
