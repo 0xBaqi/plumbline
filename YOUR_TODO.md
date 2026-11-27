@@ -13,10 +13,10 @@ Everything below marked **You** works from a phone browser.
 ## Blocked on you
 - [ ] **You (recommended):** free Helius account (helius.dev) → devnet RPC URL. The public devnet RPC
       rate-limited and dropped transactions during testing; a judge clicking through the demo shouldn't hit that.
-- [ ] **You:** Supabase: new free project → SQL Editor → paste `supabase/schema.sql` → Run.
-      Then send me the Project URL, the anon key and the service_role key (or add them in Vercel yourself).
+- [x] Supabase project `plumbline` (London) created with storage, tables and access rules; security advisor clean
+- [ ] **You:** Supabase secret key (server only): supabase.com → project `plumbline` → Project Settings → API Keys →
+      "Secret keys" → copy (create one if none). Paste it into Vercel yourself (see below) rather than into chat.
 - [ ] **You:** Gemini API key from aistudio.google.com.
-- [ ] **You:** create an empty public GitHub repo `0xBaqi/milestone-escrow` and tell me. I'll ask for push access and push the code.
 - [ ] **You:** devnet USDC (faucet.circle.com) to whichever wallet plays the client in the demo.
 
 ## Then I do

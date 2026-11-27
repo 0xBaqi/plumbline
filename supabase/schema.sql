@@ -1,4 +1,4 @@
--- Milestone Escrow backend. Paste this whole file into Supabase > SQL Editor > Run.
+-- Plumbline backend. Paste this whole file into Supabase > SQL Editor > Run.
 -- Money and approvals live on Solana. Supabase only holds what's too big or too
 -- wordy for the chain: evidence files, milestone descriptions, AI check reports.
 

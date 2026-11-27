@@ -84,7 +84,7 @@ export default function App() {
     <div className="shell">
       <header>
         <a className="brand" href="#/">
-          <span className="logo">▣</span> Milestone Escrow
+          <span className="logo">▣</span> Plumbline
         </a>
         <div className="header-right">
           <span className="pill">Devnet</span>

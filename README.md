@@ -1,6 +1,8 @@
-# Milestone Escrow
+# Plumbline
 
-**Pay for construction work only when it's verified.**
+**Pay for construction work only when it checks true.**
+
+A plumb line is the weighted string a mason holds against a wall to check it's true before work moves on. Plumbline does the same for money.
 
 A three-party USDC escrow on Solana for building projects. The client locks funds per milestone (foundation, blockwork, roofing…). The contractor submits evidence. An independent inspector, usually a registered engineer, attests the work before any money moves.
 
@@ -8,7 +10,7 @@ A three-party USDC escrow on Solana for building projects. The client locks fund
 
 In informal construction, including much of Nigeria's, clients pay contractors in advance stages and have no reliable way to confirm work before paying. Contractors in turn wait on clients who delay payment for finished work. Both sides rely on trust, and disputes end in abandoned sites.
 
-Milestone Escrow replaces that trust with a rule enforced on-chain: **no payout without an independent attestation, and no indefinite withholding once the work is attested.**
+Plumbline replaces that trust with a rule enforced on-chain: **no payout without an independent attestation, and no indefinite withholding once the work is attested.**
 
 ## How it works
 
