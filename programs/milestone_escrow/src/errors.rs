@@ -36,4 +36,6 @@ pub enum EscrowError {
     DeadlineNotReached,
     #[msg("Nothing to reclaim")]
     NothingToReclaim,
+    #[msg("Vault still holds tokens")]
+    VaultNotEmpty,
 }

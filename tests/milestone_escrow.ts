@@ -183,5 +183,33 @@ describe("milestone_escrow", () => {
     expect(await bal(j2.vault)).to.equal(0);
     const s = await program.account.job.fetch(j2.job);
     expect(JSON.stringify(s.status)).to.contain("completed");
+
+    // Settled: the client closes it and gets both rents back.
+    await expectErr(
+      program.methods.closeJob().accountsPartial({ client: stranger.publicKey, job: j2.job, vault: j2.vault }).signers([stranger]).rpc(),
+      "Unauthorized"
+    );
+    const lamportsBefore = await provider.connection.getBalance(client.publicKey);
+    const rent =
+      (await provider.connection.getBalance(j2.job)) + (await provider.connection.getBalance(j2.vault));
+    await program.methods.closeJob().accountsPartial({ client: client.publicKey, job: j2.job, vault: j2.vault }).rpc();
+    expect(await provider.connection.getAccountInfo(j2.job)).to.equal(null);
+    expect(await provider.connection.getAccountInfo(j2.vault)).to.equal(null);
+    const gained = (await provider.connection.getBalance(client.publicKey)) - lamportsBefore;
+    expect(gained).to.be.greaterThan(rent - 20_000); // minus the tx fee
+  });
+
+  it("cannot close a funded job that still holds money", async () => {
+    await expectErr(
+      program.methods.closeJob().accountsPartial({ client: client.publicKey, job, vault }).rpc(),
+      "InvalidJobStatus"
+    );
+  });
+
+  it("client can cancel a job that was never funded", async () => {
+    const id3 = new BN(Date.now() + 3);
+    const j3 = await createJob(id3, [250_000]);
+    await program.methods.closeJob().accountsPartial({ client: client.publicKey, job: j3.job, vault: j3.vault }).rpc();
+    expect(await provider.connection.getAccountInfo(j3.job)).to.equal(null);
   });
 });

@@ -49,3 +49,9 @@ pub struct RemainingReclaimed {
     pub job: Pubkey,
     pub amount: u64,
 }
+
+#[event]
+pub struct JobClosed {
+    pub job: Pubkey,
+    pub client: Pubkey,
+}

@@ -61,4 +61,9 @@ pub mod milestone_escrow {
     pub fn reclaim_remaining(ctx: Context<ReclaimRemaining>) -> Result<()> {
         reclaim_remaining_handler(ctx)
     }
+
+    /// Close a never-funded or fully settled job and return its rent to the client.
+    pub fn close_job(ctx: Context<CloseJob>) -> Result<()> {
+        close_job_handler(ctx)
+    }
 }

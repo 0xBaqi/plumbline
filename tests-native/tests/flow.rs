@@ -55,7 +55,7 @@ impl Env {
         let client = Keypair::new();
         let contractor = Keypair::new();
         let inspector = Keypair::new();
-        let stranger = Keypair::new();
+        let contractor = env.contractor.insecure_clone();
         for kp in [&client, &contractor, &inspector, &stranger] {
             let ix = system_instruction::transfer(&ctx.payer.pubkey(), &kp.pubkey(), 5_000_000_000);
             let payer = ctx.payer.insecure_clone();
@@ -269,6 +269,25 @@ impl Env {
         let c = self.client.insecure_clone();
         send(&mut self.ctx, &[ix], &[&c]).await
     }
+
+    async fn close(&mut self, job: Pubkey, vault: Pubkey, signer: &Keypair) -> Result<(), BanksClientError> {
+        let ix = Instruction {
+            program_id: milestone_escrow::ID,
+            accounts: milestone_escrow::accounts::CloseJob {
+                client: signer.pubkey(),
+                job,
+                vault,
+                token_program: spl_token::id(),
+            }
+            .to_account_metas(None),
+            data: milestone_escrow::instruction::CloseJob {}.data(),
+        };
+        send(&mut self.ctx, &[ix], &[signer]).await
+    }
+
+    async fn lamports(&mut self, key: Pubkey) -> u64 {
+        self.ctx.banks_client.get_balance(key).await.unwrap()
+    }
 }
 
 async fn send(ctx: &mut ProgramTestContext, ixs: &[Instruction], signers: &[&Keypair]) -> Result<(), BanksClientError> {
@@ -384,4 +403,33 @@ async fn client_reclaims_unfinished_work_after_deadline() {
     // Job is completed; nothing else works.
     assert_err(env.reclaim(job, vault).await, EscrowError::InvalidJobStatus);
     assert_err(env.submit(job, 1, "late", &contractor).await, EscrowError::InvalidJobStatus);
+}
+
+#[tokio::test]
+async fn close_job_only_when_no_money_is_held() {
+    let mut env = Env::new().await;
+    let inspector = env.inspector.pubkey();
+    let client = env.client.insecure_clone();
+    let contractor = env.contractor.insecure_clone();
+
+    // Funded and unfinished: cannot be closed.
+    let (job, vault) = env.create_job(21, vec![400_000, 600_000], inspector, 100).await.unwrap();
+    env.fund(job, vault).await.unwrap();
+    assert_err(env.close(job, vault, &client).await, EscrowError::InvalidJobStatus);
+
+    // Settled through the deadline refund: only the client can close, and gets the rent back.
+    env.warp(101).await;
+    env.reclaim(job, vault).await.unwrap();
+    assert_err(env.close(job, vault, &contractor).await, EscrowError::Unauthorized);
+    let rent = env.lamports(job).await + env.lamports(vault).await;
+    let before = env.lamports(client.pubkey()).await;
+    env.close(job, vault, &client).await.unwrap();
+    assert_eq!(env.lamports(job).await, 0);
+    assert_eq!(env.lamports(vault).await, 0);
+    assert!(env.lamports(client.pubkey()).await + 10_000 >= before + rent);
+
+    // Never funded: the client can cancel it outright.
+    let (job2, vault2) = env.create_job(22, vec![250_000], inspector, 1000).await.unwrap();
+    env.close(job2, vault2, &client).await.unwrap();
+    assert_eq!(env.lamports(job2).await, 0);
 }

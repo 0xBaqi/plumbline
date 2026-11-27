@@ -1,5 +1,5 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
+use anchor_spl::token::{self, CloseAccount, Token, TokenAccount, Transfer};
 
 use crate::errors::EscrowError;
 use crate::events::*;
@@ -402,5 +402,56 @@ pub fn reclaim_remaining_handler(ctx: Context<ReclaimRemaining>) -> Result<()> {
     )?;
 
     emit!(RemainingReclaimed { job: job_key, amount: refund });
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// 8. close_job
+// ---------------------------------------------------------------------------
+
+#[derive(Accounts)]
+pub struct CloseJob<'info> {
+    /// The client paid the rent for both accounts, so the client gets it back.
+    #[account(mut)]
+    pub client: Signer<'info>,
+
+    #[account(mut, has_one = client @ EscrowError::Unauthorized, close = client)]
+    pub job: Box<Account<'info, Job>>,
+
+    #[account(mut, seeds = [b"vault", job.key().as_ref()], bump = job.vault_bump)]
+    pub vault: Account<'info, TokenAccount>,
+
+    pub token_program: Program<'info, Token>,
+}
+
+/// Closes a job that holds no money: either never funded (Created), or fully
+/// settled (Completed: every milestone paid or refunded). Returns the rent of
+/// the job account and the vault to the client. A funded, unfinished job can
+/// never be closed, so this cannot be used to walk away with escrowed funds.
+pub fn close_job_handler(ctx: Context<CloseJob>) -> Result<()> {
+    let job = &ctx.accounts.job;
+    require!(
+        matches!(job.status, JobStatus::Created | JobStatus::Completed),
+        EscrowError::InvalidJobStatus
+    );
+    require!(ctx.accounts.vault.amount == 0, EscrowError::VaultNotEmpty);
+
+    let job_key = job.key();
+    let id_bytes = job.job_id.to_le_bytes();
+    let bump_seed = [job.bump];
+    let client = job.client;
+    let signer_seeds: &[&[&[u8]]] = &[&[b"job", client.as_ref(), &id_bytes, &bump_seed]];
+
+    token::close_account(CpiContext::new_with_signer(
+        ctx.accounts.token_program.to_account_info(),
+        CloseAccount {
+            account: ctx.accounts.vault.to_account_info(),
+            destination: ctx.accounts.client.to_account_info(),
+            authority: ctx.accounts.job.to_account_info(),
+        },
+        signer_seeds,
+    ))?;
+
+    emit!(JobClosed { job: job_key, client });
     Ok(())
 }
