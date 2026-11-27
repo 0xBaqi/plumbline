@@ -1,0 +1,21 @@
+[package]
+name = "milestone_escrow_tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Separate workspace: solana-program-test pulls crates that need newer Rust than
+# Solana's SBF toolchain, so it must not share a lockfile with the program.
+[lib]
+path = "lib.rs"
+
+[workspace]
+
+[dev-dependencies]
+milestone_escrow = { path = "../programs/milestone_escrow" }
+anchor-lang = "0.31.1"
+solana-program-test = "~2.3"
+solana-sdk = "~2.3"
+spl-token = { version = "7", features = ["no-entrypoint"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+sha2 = "0.10"

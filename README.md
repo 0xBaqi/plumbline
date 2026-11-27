@@ -36,7 +36,7 @@ Milestone Escrow replaces that trust with a rule enforced on-chain: **no payout 
 
 | Network | Program ID |
 |---|---|
-| Devnet | `TODO — paste after anchor deploy` |
+| Devnet | `3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo` |
 
 Live app: `TODO — Vercel URL`
 
@@ -46,8 +46,8 @@ Live app: `TODO — Vercel URL`
 programs/milestone_escrow/   Anchor program (Rust)
   src/instructions.rs        all instruction logic
   src/state.rs               Job + Milestone accounts
-  tests/flow.rs              native integration tests (solana-program-test)
-tests/milestone_escrow.ts    TypeScript tests for anchor test
+tests/milestone_escrow.ts    TypeScript tests, run by `anchor test` on a local validator
+tests-native/                fast native Rust tests (solana-program-test), separate workspace
 app/                         React + Vite frontend (wallet adapter, Anchor client)
   api/check-evidence.ts      Vercel function: AI evidence check
   server/                    check logic, providers, unit tests
@@ -56,16 +56,16 @@ supabase/schema.sql          evidence bucket, job descriptions, AI check reports
 
 ## Run it
 
-Requirements: Rust, Solana CLI 2.x, Anchor 0.31.1, Node 20+, Yarn.
+Requirements: Rust, Solana CLI 2.3.x, Anchor 0.31.x, Node 20+, Yarn.
+
+The program pins `rust-version = 1.84` (Solana platform-tools' Rust) and `.cargo/config.toml` makes cargo pick dependency versions that compile with it. The native tests live in their own workspace because `solana-program-test` pulls crates that need newer Rust.
 
 ```bash
 # Program
 yarn install
 anchor build
-anchor keys sync            # writes your program ID into lib.rs and Anchor.toml
-anchor build                # rebuild with the new ID
-cargo test -p milestone_escrow --test flow   # fast native tests
-anchor test                 # full tests on a local validator
+anchor test --skip-build    # 9 tests on a local validator with the compiled program
+(cd tests-native && cargo test)   # 3 fast native tests
 
 # Deploy
 solana config set --url devnet
@@ -80,7 +80,7 @@ npm run dev
 
 ## Tests
 
-`cargo test -p milestone_escrow --test flow` covers:
+`anchor test` runs 9 TypeScript tests against the compiled program on a local validator (all passing). `tests-native` runs the same scenarios natively. Together they cover:
 - rejecting a job where one wallet holds two roles
 - create, fund, double-fund rejected
 - unauthorized submit and attest rejected, out-of-order submit rejected

@@ -1,5 +1,7 @@
 [workspace]
 members = ["programs/*"]
+# Native tests live in their own workspace so their heavy deps never touch the SBF build.
+exclude = ["tests-native"]
 resolver = "2"
 
 [profile.release]

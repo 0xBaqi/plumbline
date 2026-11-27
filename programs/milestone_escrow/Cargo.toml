@@ -3,6 +3,8 @@ name = "milestone_escrow"
 version = "0.1.0"
 description = "Three-party milestone escrow for construction jobs on Solana"
 edition = "2021"
+# Solana platform-tools ships Rust 1.84; keeps dependency resolution compatible.
+rust-version = "1.84"
 
 [lib]
 crate-type = ["cdylib", "lib"]
@@ -23,10 +25,3 @@ anchor-spl = "0.31.1"
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
 
-[dev-dependencies]
-solana-program-test = "~2.3"
-solana-sdk = "~2.3"
-spl-token = { version = "7", features = ["no-entrypoint"] }
-spl-associated-token-account = { version = "6", features = ["no-entrypoint"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
-sha2 = "0.10"

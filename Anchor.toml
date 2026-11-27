@@ -5,10 +5,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-milestone_escrow = "GXKXVbQFSTKTHzG6XRRLy2GXwhKCQsf1saUe4vvgwryf"
+milestone_escrow = "3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo"
 
 [programs.devnet]
-milestone_escrow = "GXKXVbQFSTKTHzG6XRRLy2GXwhKCQsf1saUe4vvgwryf"
+milestone_escrow = "3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo"
 
 [registry]
 url = "https://api.apr.dev"

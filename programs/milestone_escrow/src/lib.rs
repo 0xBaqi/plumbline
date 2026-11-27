@@ -7,7 +7,7 @@ pub mod state;
 
 use instructions::*;
 
-declare_id!("GXKXVbQFSTKTHzG6XRRLy2GXwhKCQsf1saUe4vvgwryf");
+declare_id!("3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo");
 
 /// Three-party milestone escrow.
 ///
