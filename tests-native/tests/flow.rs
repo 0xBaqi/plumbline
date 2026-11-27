@@ -55,7 +55,7 @@ impl Env {
         let client = Keypair::new();
         let contractor = Keypair::new();
         let inspector = Keypair::new();
-        let contractor = env.contractor.insecure_clone();
+        let stranger = Keypair::new();
         for kp in [&client, &contractor, &inspector, &stranger] {
             let ix = system_instruction::transfer(&ctx.payer.pubkey(), &kp.pubkey(), 5_000_000_000);
             let payer = ctx.payer.insecure_clone();

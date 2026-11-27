@@ -348,3 +348,4 @@ button.big, a.button.big { padding: 12px 20px; font-size: 1rem; }
 @media (max-width: 640px) { .hide-sm { display: none; } .navlink { font-size: 0.82rem; } .header-right { gap: 10px; } }
 .center-panel { text-align: center; }
 .center-panel .row { justify-content: center; }
+.blink-share { margin-top: 14px; padding: 12px 14px; border: 1px solid #2c4366; border-radius: 10px; background: #111725; display: flex; flex-direction: column; gap: 10px; }

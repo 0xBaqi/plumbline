@@ -846,6 +846,8 @@ function MilestoneCard(props: {
           </div>
         )}
 
+        {active && m.status === "approved" && <BlinkShare job={job.address.toBase58()} />}
+
         {releasable && publicKey && (
           <div className="action row">
             <span className="muted">Conditions met. Anyone can trigger the payout.</span>
@@ -859,6 +861,37 @@ function MilestoneCard(props: {
         )}
       </div>
     </li>
+  );
+}
+
+/** Share the permissionless payout as a Solana Action (Blink). */
+function BlinkShare({ job }: { job: string }) {
+  const [copied, setCopied] = useState(false);
+  const action = `${window.location.origin}/api/actions/release?job=${job}`;
+  const dial = `https://dial.to/?action=solana-action:${encodeURIComponent(action)}&cluster=devnet`;
+  return (
+    <div className="blink-share">
+      <span className="muted small">
+        Payout link (Blink): anyone can open it and release this payment from their wallet. The money can only go to the
+        contractor.
+      </span>
+      <div className="row">
+        <a className="button" href={dial} target="_blank" rel="noreferrer">
+          Open as Blink ↗
+        </a>
+        <button
+          className="ghost"
+          onClick={() => {
+            navigator.clipboard?.writeText(dial).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1800);
+            });
+          }}
+        >
+          {copied ? "Copied ✓" : "Copy link"}
+        </button>
+      </div>
+    </div>
   );
 }
 
