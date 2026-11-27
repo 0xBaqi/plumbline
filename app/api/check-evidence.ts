@@ -7,6 +7,10 @@ export const config = { maxDuration: 60 };
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+export function GET(): Response {
+  return json(405, { error: "Use POST with {\"job\": \"<address>\", \"index\": 0}" });
+}
+
 export async function POST(request: Request): Promise<Response> {
   try {
     const body = await request.json().catch(() => ({}));

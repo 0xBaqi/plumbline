@@ -6,7 +6,9 @@ const { Program } = ((anchorNs as any).default ?? anchorNs) as typeof anchorNs;
 import { Connection, PublicKey } from "@solana/web3.js";
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
-import idl from "../src/idl.json";
+import { createRequire } from "node:module";
+// Plain JSON imports crash under Node ESM on Vercel; require() is portable and traced by the bundler.
+const idl = createRequire(import.meta.url)("../src/idl.json");
 import type { CheckRecord, Deps, JobMeta, OnchainJob, VisionInput } from "./evidenceCheck";
 import { CheckError } from "./evidenceCheck";
 
