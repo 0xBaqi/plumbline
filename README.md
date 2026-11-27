@@ -40,11 +40,20 @@ Plumbline replaces that trust with a rule enforced on-chain: **no payout without
 |---|---|
 | Devnet | `3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo` |
 
-Live app: https://plumbline-0x-baqi.vercel.app
+Live app: **https://plumbline.baronal.xyz** (mirror: https://plumbline-0x-baqi.vercel.app)
 
 [Program on Solana Explorer](https://explorer.solana.com/address/3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo?cluster=devnet) ·
 [a real job settled on devnet](https://explorer.solana.com/address/5KY5cZgZ4atX2tY4yuipp2cQmQaHpSX287GWuCmsWaaW?cluster=devnet)
 (create → fund → submit → inspector rejects → resubmit → inspector approves → client signs off → release; reproduce with `scripts/devnet-smoke.ts`).
+
+Live jobs with real evidence and AI checks (reproduce with `scripts/live-e2e.ts`):
+
+| Job | What it shows |
+|---|---|
+| [`5VcJ…Rn8D`](https://plumbline.baronal.xyz/#/job/5VcJLHdjtgZwPFTr23eXbuUEr6H7dRGwjsk57hNPRn8D) | Rebar photo hashed on-chain, AI check **supported (85%)**, inspector approved, client signed off, 1.5 paid |
+| [`BNA8…vunp`](https://plumbline.baronal.xyz/#/job/BNA8cKx58nErzP9vGyp7QyxfXRpQxA9uE6GqZ1rGvunp) | "Roofing" claimed with the same rebar photo: AI check **mismatch (98%)** |
+
+These automated runs use a 6-decimal test token in place of devnet USDC, and the app labels them "test USDC".
 
 ## Repo layout
 
