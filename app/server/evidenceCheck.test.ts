@@ -160,3 +160,27 @@ test("Gemini falls back to another available Flash model when the configured one
     globalThis.fetch = realFetch;
   }
 });
+
+test("OpenAI-compatible provider sends the photo as a data URL and returns the text", async () => {
+  const { openaiCompatible } = await import("./providers");
+  const realFetch = globalThis.fetch;
+  let sent: any = null;
+  globalThis.fetch = (async (url: any, init: any) => {
+    sent = { url: String(url), body: JSON.parse(init.body), auth: init.headers.authorization };
+    return new Response(JSON.stringify({ choices: [{ message: { content: '{"verdict":"mismatch"}' } }] }));
+  }) as any;
+  try {
+    const out = await openaiCompatible({ prompt: "check", file: { bytes: new Uint8Array([255, 216]), mime: "image/jpeg" } }, "https://api.groq.com/openai/v1/", "gsk_x", "qwen/qwen3.8-27b");
+    assert.match(out, /mismatch/);
+    assert.equal(sent.url, "https://api.groq.com/openai/v1/chat/completions");
+    assert.equal(sent.auth, "Bearer gsk_x");
+    assert.equal(sent.body.model, "qwen/qwen3.8-27b");
+    assert.match(sent.body.messages[0].content[1].image_url.url, /^data:image\/jpeg;base64,/);
+    await assert.rejects(
+      openaiCompatible({ prompt: "x", file: { bytes: new Uint8Array([1]), mime: "application/pdf" } }, "https://a", "k", "m"),
+      (e: any) => e.status === 415
+    );
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

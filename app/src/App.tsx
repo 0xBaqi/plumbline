@@ -509,11 +509,21 @@ function MilestoneCard(props: {
   const windowEnd = m.attestedAt + job.reviewWindow;
   const releasable = active && m.status === "approved" && (m.clientApproved || now >= windowEnd);
 
-  const onFile = async (f: File | null) => {
-    setFile(f);
-    if (!f) return setHashHex("");
-    const h = await E.sha256File(f);
-    setHashHex(h.map((x) => x.toString(16).padStart(2, "0")).join(""));
+  const onFile = async (raw: File | null) => {
+    if (!raw) {
+      setFile(null);
+      return setHashHex("");
+    }
+    try {
+      const f = await B.prepareEvidence(raw);
+      setFile(f);
+      const h = await E.sha256File(f);
+      setHashHex(h.map((x) => x.toString(16).padStart(2, "0")).join(""));
+    } catch (e: any) {
+      setFile(null);
+      setHashHex("");
+      alertBox(e?.message ?? String(e));
+    }
   };
 
   return (
@@ -568,9 +578,13 @@ function MilestoneCard(props: {
 
         {canSubmit && (
           <div className="action">
-            <label>Upload evidence (site photos, BOQ extract, report). It's hashed in your browser.</label>
+            <label>Upload a site photo of the finished work. It's fingerprinted (SHA-256) in your browser and the fingerprint goes on-chain.</label>
             <input type="file" accept={B.ACCEPTED_EVIDENCE} onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
-            {hashHex && <code className="small">SHA-256 {hashHex.slice(0, 24)}…</code>}
+            {hashHex && file && (
+              <code className="small">
+                {(file.size / 1024).toFixed(0)} KB · SHA-256 {hashHex.slice(0, 24)}…
+              </code>
+            )}
             {!B.backendReady && (
               <input
                 placeholder="Link to the evidence (Drive, IPFS…), optional"
@@ -635,6 +649,10 @@ function MilestoneCard(props: {
       </div>
     </li>
   );
+}
+
+function alertBox(msg: string) {
+  window.setTimeout(() => window.alert(msg), 0);
 }
 
 function EvidencePreview({ uri }: { uri: string }) {

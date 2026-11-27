@@ -114,6 +114,33 @@ export async function gemini(input: VisionInput, key: string, model: string, use
   }
 }
 
+/** Any OpenAI-compatible chat endpoint with vision (Groq by default). */
+export async function openaiCompatible(input: VisionInput, baseUrl: string, key: string, model: string) {
+  if (!input.file.mime.startsWith("image/")) {
+    throw new CheckError(415, "The current AI provider can only read photos. Upload the evidence as a JPG, PNG or WebP image.");
+  }
+  const r = await fetchWithRetry(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+    body: JSON.stringify({
+      model,
+      temperature: 0.2,
+      max_tokens: 800,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: input.prompt },
+            { type: "image_url", image_url: { url: `data:${input.file.mime};base64,${toBase64(input.file.bytes)}` } },
+          ],
+        },
+      ],
+    }),
+  }, "The AI model");
+  const j: any = await r.json();
+  return String(j?.choices?.[0]?.message?.content ?? "");
+}
+
 async function anthropic(input: VisionInput, key: string, model: string) {
   const media =
     input.file.mime === "application/pdf"
@@ -139,12 +166,20 @@ export function realDeps(): Deps {
   });
   const rpcUrl = env("SOLANA_RPC_URL") || "https://api.devnet.solana.com";
 
+  // Provider priority: Groq (free, no card) > any OpenAI-compatible endpoint > Gemini > Anthropic.
+  const groqKey = env("GROQ_API_KEY");
+  const compatKey = groqKey || env("OPENAI_COMPAT_API_KEY");
+  const compatBase = groqKey ? "https://api.groq.com/openai/v1" : env("OPENAI_COMPAT_BASE_URL");
   const geminiKey = env("GEMINI_API_KEY");
   const anthropicKey = env("ANTHROPIC_API_KEY");
-  if (!geminiKey && !anthropicKey) throw new CheckError(500, "Server has no GEMINI_API_KEY or ANTHROPIC_API_KEY");
-  const modelName = geminiKey
-    ? env("GEMINI_MODEL") || "gemini-3.8-flash"
-    : env("ANTHROPIC_MODEL") || "claude-haiku-5-5";
+  const provider = compatKey && compatBase ? "compat" : geminiKey ? "gemini" : anthropicKey ? "anthropic" : null;
+  if (!provider) throw new CheckError(500, "Server has no AI provider key (GROQ_API_KEY, GEMINI_API_KEY or ANTHROPIC_API_KEY)");
+  const modelName =
+    provider === "compat"
+      ? env("GROQ_MODEL") || env("OPENAI_COMPAT_MODEL") || "qwen/qwen3.8-27b"
+      : provider === "gemini"
+        ? env("GEMINI_MODEL") || "gemini-3.8-flash"
+        : env("ANTHROPIC_MODEL") || "claude-haiku-5-5";
 
   const deps: Deps = {
     modelName,
@@ -185,9 +220,10 @@ export function realDeps(): Deps {
     },
 
     async vision(input) {
-      if (!geminiKey) return anthropic(input, anthropicKey!, modelName);
+      if (provider === "compat") return openaiCompatible(input, compatBase!, compatKey!, modelName);
+      if (provider === "anthropic") return anthropic(input, anthropicKey!, modelName);
       const used = { model: modelName };
-      const out = await gemini(input, geminiKey, modelName, used);
+      const out = await gemini(input, geminiKey!, modelName, used);
       deps.modelName = used.model; // record which model actually answered
       return out;
     },

@@ -63,15 +63,35 @@ const EXT: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
-  "application/pdf": "pdf",
 };
 export const ACCEPTED_EVIDENCE = Object.keys(EXT).join(",");
+
+/**
+ * Shrinks large photos in the browser (max 1600px, JPEG q0.85) before hashing and upload.
+ * Phone photos are often 4-8 MB; this keeps uploads fast on mobile data and within AI limits.
+ * The on-chain hash is always taken from the file that is actually uploaded.
+ */
+export async function prepareEvidence(file: File): Promise<File> {
+  if (!file.type.startsWith("image/")) throw new Error("Use a JPG, PNG or WebP photo");
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) return file;
+  const max = 1600;
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  if (scale === 1 && file.size <= 1_500_000) return file;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob: Blob | null = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.85));
+  if (!blob) return file;
+  return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+}
 
 /** Uploads the file and returns the short URI stored on-chain: `sb:<job>/<index>/<hash16>.<ext>`. */
 export async function uploadEvidence(job: string, index: number, file: File, hashHex: string): Promise<string> {
   if (!supabase) throw new Error("Evidence storage isn't configured");
   const ext = EXT[file.type];
-  if (!ext) throw new Error("Use a JPG, PNG, WebP or PDF file");
+  if (!ext) throw new Error("Use a JPG, PNG or WebP photo");
   if (file.size > 8 * 1024 * 1024) throw new Error("File is larger than 8 MB");
   const path = `${job}/${index}/${hashHex.slice(0, 16)}.${ext}`;
   const { error } = await supabase.storage.from("evidence").upload(path, file, { contentType: file.type, upsert: false });
