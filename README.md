@@ -40,7 +40,7 @@ Plumbline replaces that trust with a rule enforced on-chain: **no payout without
 |---|---|
 | Devnet | `3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo` |
 
-Live app: `TODO — Vercel URL`
+Live app: https://plumbline-0x-baqi.vercel.app
 
 [Program on Solana Explorer](https://explorer.solana.com/address/3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo?cluster=devnet) ·
 [a real job settled on devnet](https://explorer.solana.com/address/5KY5cZgZ4atX2tY4yuipp2cQmQaHpSX287GWuCmsWaaW?cluster=devnet)
