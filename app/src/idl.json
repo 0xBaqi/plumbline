@@ -18,6 +18,128 @@
   ],
   "instructions": [
     {
+      "name": "approve_milestone",
+      "discriminator": [
+        145,
+        85,
+        92,
+        60,
+        50,
+        130,
+        219,
+        106
+      ],
+      "accounts": [
+        {
+          "name": "client",
+          "signer": true
+        },
+        {
+          "name": "job",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "attest_milestone",
+      "discriminator": [
+        229,
+        167,
+        0,
+        150,
+        64,
+        211,
+        237,
+        151
+      ],
+      "accounts": [
+        {
+          "name": "inspector",
+          "signer": true
+        },
+        {
+          "name": "job",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        },
+        {
+          "name": "approve",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "close_job",
+      "docs": [
+        "Close a never-funded or fully settled job and return its rent to the client."
+      ],
+      "discriminator": [
+        90,
+        100,
+        180,
+        200,
+        200,
+        163,
+        120,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "client",
+          "docs": [
+            "The client paid the rent for both accounts, so the client gets it back."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "job"
+          ]
+        },
+        {
+          "name": "job",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "job"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "create_job",
       "discriminator": [
         178,
@@ -122,91 +244,16 @@
       "args": []
     },
     {
-      "name": "submit_milestone",
+      "name": "reclaim_remaining",
       "discriminator": [
-        35,
-        96,
-        220,
-        215,
-        102,
-        83,
-        139,
-        52
-      ],
-      "accounts": [
-        {
-          "name": "contractor",
-          "signer": true
-        },
-        {
-          "name": "job",
-          "writable": true
-        }
-      ],
-      "args": [
-        {
-          "name": "index",
-          "type": "u8"
-        },
-        {
-          "name": "evidence_hash",
-          "type": {
-            "array": [
-              "u8",
-              32
-            ]
-          }
-        },
-        {
-          "name": "evidence_uri",
-          "type": "string"
-        }
-      ]
-    },
-    {
-      "name": "attest_milestone",
-      "discriminator": [
-        229,
-        167,
-        0,
-        150,
-        64,
-        211,
-        237,
-        151
-      ],
-      "accounts": [
-        {
-          "name": "inspector",
-          "signer": true
-        },
-        {
-          "name": "job",
-          "writable": true
-        }
-      ],
-      "args": [
-        {
-          "name": "index",
-          "type": "u8"
-        },
-        {
-          "name": "approve",
-          "type": "bool"
-        }
-      ]
-    },
-    {
-      "name": "approve_milestone",
-      "discriminator": [
-        145,
-        85,
-        92,
-        60,
-        50,
-        130,
-        219,
-        106
+        163,
+        109,
+        151,
+        140,
+        104,
+        19,
+        72,
+        198
       ],
       "accounts": [
         {
@@ -216,14 +263,20 @@
         {
           "name": "job",
           "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "client_token",
+          "writable": true
+        },
+        {
+          "name": "token_program"
         }
       ],
-      "args": [
-        {
-          "name": "index",
-          "type": "u8"
-        }
-      ]
+      "args": []
     },
     {
       "name": "release_milestone",
@@ -272,39 +325,46 @@
       ]
     },
     {
-      "name": "reclaim_remaining",
+      "name": "submit_milestone",
       "discriminator": [
-        163,
-        109,
-        151,
-        140,
-        104,
-        19,
-        72,
-        198
+        35,
+        96,
+        220,
+        215,
+        102,
+        83,
+        139,
+        52
       ],
       "accounts": [
         {
-          "name": "client",
+          "name": "contractor",
           "signer": true
         },
         {
           "name": "job",
           "writable": true
-        },
-        {
-          "name": "vault",
-          "writable": true
-        },
-        {
-          "name": "client_token",
-          "writable": true
-        },
-        {
-          "name": "token_program"
         }
       ],
-      "args": []
+      "args": [
+        {
+          "name": "index",
+          "type": "u8"
+        },
+        {
+          "name": "evidence_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "evidence_uri",
+          "type": "string"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -411,6 +471,70 @@
       }
     },
     {
+      "name": "JobClosed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "job",
+            "type": "pubkey"
+          },
+          {
+            "name": "client",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "JobCreated",
+      "type": {
+        "fields": [
+          {
+            "name": "job",
+            "type": "pubkey"
+          },
+          {
+            "name": "client",
+            "type": "pubkey"
+          },
+          {
+            "name": "contractor",
+            "type": "pubkey"
+          },
+          {
+            "name": "inspector",
+            "type": "pubkey"
+          },
+          {
+            "name": "total_amount",
+            "type": "u64"
+          },
+          {
+            "name": "milestone_count",
+            "type": "u8"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "JobFunded",
+      "type": {
+        "fields": [
+          {
+            "name": "job",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
       "name": "JobStatus",
       "type": {
         "kind": "enum",
@@ -488,80 +612,6 @@
       }
     },
     {
-      "name": "MilestoneStatus",
-      "type": {
-        "kind": "enum",
-        "variants": [
-          {
-            "name": "Pending"
-          },
-          {
-            "name": "Submitted"
-          },
-          {
-            "name": "Approved"
-          },
-          {
-            "name": "Rejected"
-          },
-          {
-            "name": "Released"
-          },
-          {
-            "name": "Cancelled"
-          }
-        ]
-      }
-    },
-    {
-      "name": "JobCreated",
-      "type": {
-        "fields": [
-          {
-            "name": "job",
-            "type": "pubkey"
-          },
-          {
-            "name": "client",
-            "type": "pubkey"
-          },
-          {
-            "name": "contractor",
-            "type": "pubkey"
-          },
-          {
-            "name": "inspector",
-            "type": "pubkey"
-          },
-          {
-            "name": "total_amount",
-            "type": "u64"
-          },
-          {
-            "name": "milestone_count",
-            "type": "u8"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
-      "name": "JobFunded",
-      "type": {
-        "fields": [
-          {
-            "name": "job",
-            "type": "pubkey"
-          },
-          {
-            "name": "amount",
-            "type": "u64"
-          }
-        ],
-        "kind": "struct"
-      }
-    },
-    {
       "name": "MilestoneAttested",
       "type": {
         "fields": [
@@ -618,6 +668,32 @@
       }
     },
     {
+      "name": "MilestoneStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Pending"
+          },
+          {
+            "name": "Submitted"
+          },
+          {
+            "name": "Approved"
+          },
+          {
+            "name": "Rejected"
+          },
+          {
+            "name": "Released"
+          },
+          {
+            "name": "Cancelled"
+          }
+        ]
+      }
+    },
+    {
       "name": "MilestoneSubmitted",
       "type": {
         "fields": [
@@ -664,6 +740,19 @@
     }
   ],
   "events": [
+    {
+      "name": "JobClosed",
+      "discriminator": [
+        123,
+        63,
+        243,
+        153,
+        174,
+        212,
+        2,
+        55
+      ]
+    },
     {
       "discriminator": [
         48,
@@ -841,6 +930,11 @@
       "code": 6016,
       "name": "NothingToReclaim",
       "msg": "Nothing to reclaim"
+    },
+    {
+      "code": 6017,
+      "name": "VaultNotEmpty",
+      "msg": "Vault still holds tokens"
     }
   ]
 }

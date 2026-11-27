@@ -207,6 +207,17 @@ export function reclaimRemaining(program: Program, job: Job) {
     .rpc();
 }
 
+/** Close a never-funded or fully settled job; its rent goes back to the client. */
+export function closeJob(program: Program, job: Job) {
+  return program.methods
+    .closeJob()
+    .accountsPartial({ client: job.client, job: job.address, vault: vaultPda(job.address) })
+    .rpc();
+}
+
+/** True when fetch failed because the account no longer exists (closed). */
+export const isMissingAccount = (e: any) => /Account does not exist|has no data/i.test(String(e?.message ?? e));
+
 /** Turns Anchor/wallet errors into one readable line. */
 export function errMsg(e: any): string {
   const anchorMsg = e?.error?.errorMessage;

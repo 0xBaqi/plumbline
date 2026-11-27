@@ -346,3 +346,5 @@ button.big, a.button.big { padding: 12px 20px; font-size: 1rem; }
 .toc a:hover { color: var(--text); border-color: #3a4150; text-decoration: none; }
 .block { scroll-margin-top: 16px; }
 @media (max-width: 640px) { .hide-sm { display: none; } .navlink { font-size: 0.82rem; } .header-right { gap: 10px; } }
+.center-panel { text-align: center; }
+.center-panel .row { justify-content: center; }

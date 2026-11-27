@@ -518,6 +518,7 @@ function JobView({ address, run }: { address: string; run: Run }) {
   const [job, setJob] = useState<E.Job | null>(null);
   const [meta, setMeta] = useState<B.JobMeta | null>(null);
   const [err, setErr] = useState("");
+  const [closed, setClosed] = useState(false);
 
   const jobKey = useMemo(() => {
     try {
@@ -535,7 +536,8 @@ function JobView({ address, run }: { address: string; run: Run }) {
       setErr("");
       B.loadMeta(j.address.toBase58(), j.client.toBase58()).then(setMeta).catch(() => {});
     } catch (e) {
-      setErr(E.errMsg(e));
+      if (E.isMissingAccount(e)) setClosed(true);
+      else setErr(E.errMsg(e));
     }
   }, [program, jobKey]);
 
@@ -544,6 +546,24 @@ function JobView({ address, run }: { address: string; run: Run }) {
   }, [refresh]);
 
   if (!jobKey) return <p className="error center">Invalid job address.</p>;
+  if (closed)
+    return (
+      <section className="panel narrow center-panel">
+        <h2>This job is closed</h2>
+        <p className="muted">
+          Either it was settled and the client reclaimed its rent, or the address never held a job. Every past
+          transaction stays public on Solana.
+        </p>
+        <div className="row">
+          <a className="button" href={explorer("address", address)} target="_blank" rel="noreferrer">
+            View its history on Explorer ↗
+          </a>
+          <a className="button" href="#/">
+            Back home
+          </a>
+        </div>
+      </section>
+    );
   if (err) return <p className="error center">{err}</p>;
   if (!job) return <p className="muted center">Loading job…</p>;
 
@@ -613,6 +633,31 @@ function JobView({ address, run }: { address: string; run: Run }) {
             <span>Lock {E.fromBase(job.totalAmount)} {E.unit(job)} into escrow to start the job.</span>
             <button className="primary" onClick={() => act("Funding escrow", () => E.fundJob(program, job))}>
               Fund escrow
+            </button>
+          </div>
+        )}
+        {job.status === "created" && roles.includes("client") && (
+          <div className="callout muted">
+            <span>Changed your mind before funding? Cancel the job and get its rent back.</span>
+            <button
+              className="ghost"
+              onClick={async () => {
+                if (await run("Cancelling job", () => E.closeJob(program, job))) go("");
+              }}
+            >
+              Cancel job
+            </button>
+          </div>
+        )}
+        {job.status === "completed" && roles.includes("client") && (
+          <div className="callout">
+            <span>Everything is paid or refunded. Close the job to get its account rent (SOL) back. History stays on-chain.</span>
+            <button
+              onClick={async () => {
+                if (await run("Closing job", () => E.closeJob(program, job))) go("");
+              }}
+            >
+              Close job &amp; reclaim rent
             </button>
           </div>
         )}

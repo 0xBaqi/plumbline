@@ -22,44 +22,85 @@ const MAX_MILESTONES = 6;
 
 const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 
-export function decodeJob(data: Uint8Array): OnchainJob {
+export interface FullMilestone {
+  amount: number;
+  status: string;
+  clientApproved: boolean;
+  evidenceHash: string;
+  evidenceUri: string;
+  submittedAt: number;
+  attestedAt: number;
+}
+
+export interface FullJob {
+  client: Uint8Array;
+  contractor: Uint8Array;
+  inspector: Uint8Array;
+  mint: Uint8Array;
+  jobId: bigint;
+  total: number;
+  released: number;
+  refunded: number;
+  reviewWindow: number;
+  deadline: number;
+  status: string;
+  bump: number;
+  vaultBump: number;
+  milestones: FullMilestone[];
+}
+
+/** Decodes every field of the Job account. */
+export function decodeJobFull(data: Uint8Array): FullJob {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let o = 0;
   const need = (n: number) => {
     if (o + n > data.length) throw new Error("Job account data is truncated");
   };
   const u8 = () => (need(1), data[o++]);
-  const u64 = () => (need(8), (o += 8), Number(view.getBigUint64(o - 8, true)));
-  const skip = (n: number) => (need(n), (o += n));
+  const bytes = (n: number) => (need(n), (o += n), data.slice(o - n, o));
+  const u64 = () => (need(8), (o += 8), view.getBigUint64(o - 8, true));
+  const i64 = () => (need(8), (o += 8), Number(view.getBigInt64(o - 8, true)));
 
   for (let i = 0; i < 8; i++) {
     if (u8() !== JOB_DISCRIMINATOR[i]) throw new Error("Not a Plumbline job account");
   }
-  skip(32 * 4); // client, contractor, inspector, mint
-  skip(8 * 6); // job_id, total, released, refunded, review_window, deadline
+  const client = bytes(32), contractor = bytes(32), inspector = bytes(32), mint = bytes(32);
+  const jobId = u64();
+  const total = Number(u64()), released = Number(u64()), refunded = Number(u64());
+  const reviewWindow = i64(), deadline = i64();
   const count = u8();
   const status = JOB_STATUS[u8()] ?? "unknown";
-  skip(2); // bumps
+  const bump = u8(), vaultBump = u8();
   if (count < 1 || count > MAX_MILESTONES) throw new Error("Invalid milestone count");
 
-  const milestones = [];
+  const milestones: FullMilestone[] = [];
   for (let i = 0; i < MAX_MILESTONES; i++) {
-    const amount = u64();
+    const amount = Number(u64());
     const mStatus = MILESTONE_STATUS[u8()] ?? "unknown";
-    skip(1); // client_approved
-    need(32);
-    const hash = data.subarray(o, o + 32);
-    o += 32;
+    const clientApproved = u8() === 1;
+    const hash = bytes(32);
     need(4);
     const len = view.getUint32(o, true);
     o += 4;
-    need(len);
-    const uri = new TextDecoder().decode(data.subarray(o, o + len));
-    o += len;
-    skip(16); // submitted_at, attested_at
-    if (i < count) milestones.push({ status: mStatus, evidenceHash: toHex(hash), evidenceUri: uri, amount });
+    const uri = new TextDecoder().decode(bytes(len));
+    const submittedAt = i64(), attestedAt = i64();
+    if (i < count)
+      milestones.push({ amount, status: mStatus, clientApproved, evidenceHash: toHex(hash), evidenceUri: uri, submittedAt, attestedAt });
   }
-  return { status, milestones };
+  return { client, contractor, inspector, mint, jobId, total, released, refunded, reviewWindow, deadline, status, bump, vaultBump, milestones };
+}
+
+export function decodeJob(data: Uint8Array): OnchainJob {
+  const j = decodeJobFull(data);
+  return {
+    status: j.status,
+    milestones: j.milestones.map((m) => ({
+      status: m.status,
+      evidenceHash: m.evidenceHash,
+      evidenceUri: m.evidenceUri,
+      amount: m.amount,
+    })),
+  };
 }
 
 /** Fetches and decodes a job via JSON-RPC. Returns null if it doesn't exist or isn't owned by the program. */
