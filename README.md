@@ -40,6 +40,10 @@ Milestone Escrow replaces that trust with a rule enforced on-chain: **no payout 
 
 Live app: `TODO — Vercel URL`
 
+[Program on Solana Explorer](https://explorer.solana.com/address/3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo?cluster=devnet) ·
+[a real job settled on devnet](https://explorer.solana.com/address/5KY5cZgZ4atX2tY4yuipp2cQmQaHpSX287GWuCmsWaaW?cluster=devnet)
+(create → fund → submit → inspector rejects → resubmit → inspector approves → client signs off → release; reproduce with `scripts/devnet-smoke.ts`).
+
 ## Repo layout
 
 ```

@@ -8,10 +8,11 @@ Everything below marked **You** works from a phone browser.
 - [x] 9/9 tests pass on a local validator with the compiled program; 3/3 native tests; 7/7 AI-check tests
 - [x] Program ID fixed: `3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo`
 - [x] Vercel project `milestone-escrow` created (root directory `app`)
+- [x] Deployed to devnet (thanks for the SOL) and ran a full job on-chain: contractor paid 2 USDC, 3 USDC still locked for milestone 2
 
 ## Blocked on you
-- [ ] **You:** send ~5 devnet SOL to the deploy wallet `6mjoY2ot1kWwwoKDABvmw3bfdC5XQqTayXXcHXyQi88S`
-      (faucet.solana.com, sign in with GitHub, Devnet). About 2 SOL comes back after the deploy.
+- [ ] **You (recommended):** free Helius account (helius.dev) → devnet RPC URL. The public devnet RPC
+      rate-limited and dropped transactions during testing; a judge clicking through the demo shouldn't hit that.
 - [ ] **You:** Supabase: new free project → SQL Editor → paste `supabase/schema.sql` → Run.
       Then send me the Project URL, the anon key and the service_role key (or add them in Vercel yourself).
 - [ ] **You:** Gemini API key from aistudio.google.com.
@@ -19,7 +20,6 @@ Everything below marked **You** works from a phone browser.
 - [ ] **You:** devnet USDC (faucet.circle.com) to whichever wallet plays the client in the demo.
 
 ## Then I do
-- [ ] Deploy the program to devnet and put the Solana Explorer link in the README
 - [ ] Push the code to GitHub
 - [ ] Connect the repo to the Vercel project, set the environment variables, deploy
 - [ ] Run one full job end to end on the live site with test wallets
