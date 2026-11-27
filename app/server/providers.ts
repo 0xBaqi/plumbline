@@ -17,9 +17,28 @@ const required = (k: string) => {
 
 const toBase64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
 
+/** Retries model calls on overload/rate-limit responses (429, 500, 503) with backoff. */
+async function fetchWithRetry(url: string, init: RequestInit, label: string): Promise<Response> {
+  const delays = [1500, 4000, 8000];
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(url, init);
+    if (r.ok || ![429, 500, 503].includes(r.status) || attempt >= delays.length) {
+      if (!r.ok) {
+        const busy = [429, 503].includes(r.status);
+        throw new CheckError(
+          busy ? 503 : 502,
+          busy ? `${label} is busy right now. Try the check again in a minute.` : `${label} error ${r.status}: ${(await r.text()).slice(0, 200)}`
+        );
+      }
+      return r;
+    }
+    await new Promise((res) => setTimeout(res, delays[attempt]));
+  }
+}
+
 async function gemini(input: VisionInput, key: string, model: string) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
-  const r = await fetch(url, {
+  const r = await fetchWithRetry(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -33,8 +52,7 @@ async function gemini(input: VisionInput, key: string, model: string) {
       ],
       generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
     }),
-  });
-  if (!r.ok) throw new CheckError(502, `Gemini error ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  }, "The AI model");
   const j: any = await r.json();
   return j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
 }
@@ -44,7 +62,7 @@ async function anthropic(input: VisionInput, key: string, model: string) {
     input.file.mime === "application/pdf"
       ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: toBase64(input.file.bytes) } }
       : { type: "image", source: { type: "base64", media_type: input.file.mime, data: toBase64(input.file.bytes) } };
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
+  const r = await fetchWithRetry("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({
@@ -53,8 +71,7 @@ async function anthropic(input: VisionInput, key: string, model: string) {
       temperature: 0.2,
       messages: [{ role: "user", content: [media, { type: "text", text: input.prompt }] }],
     }),
-  });
-  if (!r.ok) throw new CheckError(502, `Anthropic error ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  }, "The AI model");
   const j: any = await r.json();
   return j?.content?.map((c: any) => c.text ?? "").join("") ?? "";
 }
