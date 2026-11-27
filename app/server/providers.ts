@@ -69,7 +69,7 @@ export function realDeps(): Deps {
   const anthropicKey = env("ANTHROPIC_API_KEY");
   if (!geminiKey && !anthropicKey) throw new CheckError(500, "Server has no GEMINI_API_KEY or ANTHROPIC_API_KEY");
   const modelName = geminiKey
-    ? env("GEMINI_MODEL") || "gemini-2.5-flash"
+    ? env("GEMINI_MODEL") || "gemini-3.8-flash"
     : env("ANTHROPIC_MODEL") || "claude-haiku-5-5";
 
   return {
