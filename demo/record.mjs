@@ -15,7 +15,7 @@ const client = loadKey(process.env.CLIENT_KEY || `${process.env.HOME}/.config/so
 const contractor = loadKey(`${DIR}/keys/contractor.json`);
 const inspector = loadKey(`${DIR}/keys/inspector.json`);
 const GOOD = `${DIR}/evidence/m1-foundation-blockwork-to-dpc.jpg`;
-const WRONG = `${DIR}/evidence/m1-alt-footings-wrong-stage.jpg`;
+const WRONG = GOOD; // reusing last stage's photo is the realistic shortcut
 const AMOUNTS = REHEARSAL ? ["0.3", "0.2", "0.1"] : ["4", "3", "3"];
 
 const browser = await chromium.launch();
@@ -180,7 +180,7 @@ try {
     await open(page, jobUrl);
     const m2 = page.locator("li.step").nth(1);
     await glide(page, m2, 120);
-    await cap(page, "Now the contractor claims stage 2, blockwork to lintel, with a photo of footings.", 1500);
+    await cap(page, "Now the contractor claims stage 2, blockwork to lintel, by reusing the foundation photo.", 1500);
     await m2.locator("input[type=file]").setInputFiles(WRONG);
     await page.waitForTimeout(700);
     await click(page, m2.getByRole("button", { name: "Submit evidence" }));
