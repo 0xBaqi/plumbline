@@ -52,9 +52,14 @@ async function main() {
     {
       name: "A (should be supported)",
       title: "Duplex, Lekki Phase 2",
-      label: "Foundation reinforcement",
-      boq: "Fix and tie high-yield steel reinforcement for foundation walls per bending schedule, ready for concrete pour",
+      label: "First-floor column & beam reinforcement",
+      boq: "Fix and tie high-yield steel reinforcement for first-floor columns and beams per bending schedule, ready for formwork and concrete pour",
       payout: true,
+      extra: [
+        { label: "First-floor slab casting", boq: "Formwork, slab reinforcement and 150mm grade C25 concrete slab cast and cured" },
+        { label: "Roofing", boq: "Timber trusses, longspan aluminium roofing sheets, fascia boards" },
+      ],
+      amounts: [1_500_000, 2_500_000, 2_000_000],
     },
     {
       name: "B (should be mismatch)",
@@ -62,6 +67,8 @@ async function main() {
       label: "Roofing",
       boq: "Timber roof trusses erected and longspan aluminium roofing sheets fixed, fascia boards installed",
       payout: false,
+      extra: [] as { label: string; boq: string }[],
+      amounts: [1_000_000],
     },
   ];
 
@@ -75,7 +82,7 @@ async function main() {
     const [vault] = PublicKey.findProgramAddressSync([Buffer.from("vault"), job.toBuffer()], program.programId);
 
     const sigCreate = await program.methods
-      .createJob(jobId, contractor.publicKey, inspector.publicKey, [new BN(1_000_000)], new BN(3600), new BN(Math.floor(Date.now() / 1000) + 30 * 86400))
+      .createJob(jobId, contractor.publicKey, inspector.publicKey, c.amounts.map((a) => new BN(a)), new BN(3600), new BN(Math.floor(Date.now() / 1000) + 30 * 86400))
       .accountsPartial({ client: client.publicKey, mint, job, vault })
       .rpc();
     console.log("create_job        ", tx(sigCreate));
@@ -85,7 +92,7 @@ async function main() {
       client: client.publicKey.toBase58(),
       title: c.title,
       site: "Lagos",
-      milestones: [{ label: c.label, boq: c.boq }],
+      milestones: [{ label: c.label, boq: c.boq }, ...c.extra],
     });
     if (meta.error) throw new Error(`job_meta: ${meta.error.message}`);
 

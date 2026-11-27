@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnchorProvider, type Program } from "@coral-xyz/anchor";
 import { useAnchorWallet, useConnection, useWallet } from "@solana/wallet-adapter-react";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { WalletMultiButton, useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { PublicKey } from "@solana/web3.js";
 import * as E from "./escrow";
 import * as B from "./backend";
-import Landing from "./Landing";
+import Landing, { DEMO_JOB, HowItWorks } from "./Landing";
 
 // ---- tiny hash router ------------------------------------------------------
 function useRoute() {
@@ -77,6 +77,7 @@ type Toast = { kind: "ok" | "err"; text: string; sig?: string } | null;
 // ---- app -------------------------------------------------------------------
 export default function App() {
   const route = useRoute();
+  const { publicKey } = useWallet();
   const [toast, setToast] = useState<Toast>(null);
 
   const run = useCallback(async (label: string, fn: () => Promise<string | void>) => {
@@ -98,10 +99,16 @@ export default function App() {
         <a className="brand" href="#/">
           <span className="logo">▣</span> Plumbline
         </a>
-        <div className="header-right">
+        <nav className="header-right">
+          <a className="navlink" href="#/how">How it works</a>
+          {publicKey && (
+            <a className="navlink hide-sm" href="#/new">
+              + New job
+            </a>
+          )}
           <span className="pill">Devnet</span>
           <WalletMultiButton />
-        </div>
+        </nav>
       </header>
 
       {toast && (
@@ -120,13 +127,26 @@ export default function App() {
           <CreateJob run={run} />
         ) : route[0] === "job" && route[1] ? (
           <JobView address={route[1]} run={run} />
+        ) : route[0] === "how" ? (
+          <HowItWorks section={route[1]} />
         ) : (
           <Home />
         )}
       </main>
 
       <footer>
-        Funds release only when an independent inspector approves the work. Built on Solana.
+        <div>
+          <b>Plumbline</b> · built by <a href="https://x.com/0xBaqi" target="_blank" rel="noreferrer">Baqi</a> at Baronal
+          Labs, Lagos
+        </div>
+        <div className="foot-links">
+          <a href="#/how">How it works</a>
+          <a href="#/how/faq">FAQ</a>
+          <a href="#/how/contact">Contact</a>
+          <a href="https://github.com/0xBaqi/plumbline" target="_blank" rel="noreferrer">GitHub</a>
+          <a href="https://x.com/0xBaqi" target="_blank" rel="noreferrer">X</a>
+          <a href="https://t.me/baronal999" target="_blank" rel="noreferrer">Telegram</a>
+        </div>
       </footer>
     </div>
   );
@@ -134,67 +154,107 @@ export default function App() {
 
 type Run = (label: string, fn: () => Promise<string | void>) => Promise<boolean>;
 
-// ---- home: hero + my jobs ----------------------------------------------------
+// ---- home: dashboard (when connected) + landing --------------------------------
+type RoleTab = "all" | E.Role;
+
 function Home() {
   const program = useProgram();
   const { publicKey } = useWallet();
+  const { setVisible } = useWalletModal();
   const [jobs, setJobs] = useState<E.Job[] | null>(null);
+  const [titles, setTitles] = useState<Record<string, string>>({});
   const [err, setErr] = useState("");
   const [lookup, setLookup] = useState("");
+  const [tab, setTab] = useState<RoleTab>("all");
 
   useEffect(() => {
     if (!publicKey) return setJobs(null);
-    E.fetchMyJobs(program, publicKey).then(setJobs).catch((e) => setErr(E.errMsg(e)));
+    E.fetchMyJobs(program, publicKey)
+      .then((js) => {
+        setJobs(js);
+        js.forEach((j) =>
+          B.loadMeta(j.address.toBase58(), j.client.toBase58())
+            .then((m) => m?.title && setTitles((t) => ({ ...t, [j.address.toBase58()]: m.title })))
+            .catch(() => {})
+        );
+      })
+      .catch((e) => setErr(E.errMsg(e)));
   }, [program, publicKey]);
+
+  const shown = jobs && publicKey ? jobs.filter((j) => tab === "all" || E.rolesOf(j, publicKey).includes(tab)) : [];
+  const count = (r: RoleTab) => (jobs && publicKey ? jobs.filter((j) => r === "all" || E.rolesOf(j, publicKey).includes(r)).length : 0);
+  const todo = (j: E.Job) => (publicKey ? nextAction(j, publicKey) : null);
 
   return (
     <>
       {publicKey && (
-        <section className="block mine">
-          <div className="mine-head">
-            <h2>Your jobs</h2>
-            <div className="row">
-              <button className="primary" onClick={() => go("new")}>
-                Create a job
-              </button>
-              <form
-                className="lookup"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  try {
-                    new PublicKey(lookup.trim());
-                    go(`job/${lookup.trim()}`);
-                  } catch {
-                    setErr("That isn't a valid job address");
-                  }
-                }}
-              >
-                <input placeholder="Open a job by address" value={lookup} onChange={(e) => setLookup(e.target.value)} />
-                <button>Open</button>
-              </form>
+        <section className="dash">
+          <div className="dash-head">
+            <div>
+              <h1 className="dash-title">Your jobs</h1>
+              <p className="muted small">Every job where this wallet is the client, contractor or inspector.</p>
             </div>
+            <button className="primary big" onClick={() => go("new")}>
+              + Create a job
+            </button>
+          </div>
+          <div className="tabs">
+            {(["all", "client", "contractor", "inspector"] as RoleTab[]).map((r) => (
+              <button key={r} className={tab === r ? "on" : ""} onClick={() => setTab(r)}>
+                {r === "all" ? "All" : `As ${r}`} <span>{count(r)}</span>
+              </button>
+            ))}
+            <form
+              className="lookup"
+              onSubmit={(e) => {
+                e.preventDefault();
+                try {
+                  new PublicKey(lookup.trim());
+                  go(`job/${lookup.trim()}`);
+                } catch {
+                  setErr("That isn't a valid job address");
+                }
+              }}
+            >
+              <input placeholder="Open a job by address" value={lookup} onChange={(e) => setLookup(e.target.value)} />
+              <button>Open</button>
+            </form>
           </div>
           {err && <p className="error">{err}</p>}
           {jobs === null ? (
-            <p className="muted">Loading…</p>
-          ) : jobs.length === 0 ? (
-            <p className="muted">No jobs yet for this wallet. Create one, or open one by address.</p>
+            <p className="muted">Loading your jobs from Solana…</p>
+          ) : shown.length === 0 ? (
+            <div className="empty">
+              <p>{jobs.length === 0 ? "No jobs for this wallet yet." : "No jobs in this view."}</p>
+              <div className="row">
+                <button className="primary" onClick={() => go("new")}>
+                  Create your first job
+                </button>
+                <a className="button" href={`#/job/${DEMO_JOB}`}>
+                  Look at a live job first
+                </a>
+              </div>
+            </div>
           ) : (
             <div className="cards">
-              {jobs.map((j) => {
+              {shown.map((j) => {
+                const a = j.address.toBase58();
                 const roles = E.rolesOf(j, publicKey);
                 const done = j.milestones.filter((m) => m.status === "released").length;
+                const next = todo(j);
                 return (
-                  <button key={j.address.toBase58()} className="card" onClick={() => go(`job/${j.address.toBase58()}`)}>
+                  <button key={a} className={`card ${next ? "needs" : ""}`} onClick={() => go(`job/${a}`)}>
                     <div className="card-top">
                       <span className={`badge ${j.status}`}>{j.status}</span>
                       <span className="muted">{roles.join(" · ")}</span>
                     </div>
+                    <b className="card-title">{titles[a] || `Job ${short(a)}`}</b>
                     <div className="amount">{E.fromBase(j.totalAmount)} USDC</div>
-                    <div className="muted">
-                      {done}/{j.milestones.length} milestones paid · {short(j.address)}
-                    </div>
                     <Progress job={j} />
+                    <div className="muted small">
+                      {done}/{j.milestones.length} milestones paid
+                    </div>
+                    {next && <div className="next">→ {next}</div>}
                   </button>
                 );
               })}
@@ -203,8 +263,109 @@ function Home() {
         </section>
       )}
 
-      <Landing onCreate={() => go("new")} canCreate={!!publicKey} />
+      <Landing
+        onCreate={() => (publicKey ? go("new") : setVisible(true))}
+        canCreate={!!publicKey}
+        preview={<LiveJobPreview address={DEMO_JOB} />}
+      />
     </>
+  );
+}
+
+/** What this wallet should do next on a job, if anything. */
+function nextAction(j: E.Job, me: PublicKey): string | null {
+  const roles = E.rolesOf(j, me);
+  if (j.status === "created") return roles.includes("client") ? "Fund the escrow" : null;
+  if (j.status !== "active") return null;
+  const cur = j.milestones.find((m) => m.status !== "released" && m.status !== "cancelled");
+  if (!cur) return null;
+  const n = cur.index + 1;
+  if (roles.includes("contractor") && (cur.status === "pending" || cur.status === "rejected"))
+    return `Submit evidence for milestone ${n}`;
+  if (roles.includes("inspector") && cur.status === "submitted") return `Inspect milestone ${n}`;
+  if (roles.includes("client") && cur.status === "approved" && !cur.clientApproved) return `Sign off milestone ${n}`;
+  return null;
+}
+
+/** The real demo job, read straight from Solana, rendered as the hero image. */
+function LiveJobPreview({ address }: { address: string }) {
+  const program = useProgram();
+  const [job, setJob] = useState<E.Job | null>(null);
+  const [meta, setMeta] = useState<B.JobMeta | null>(null);
+  const [check, setCheck] = useState<B.AiCheck | null>(null);
+
+  useEffect(() => {
+    let off = false;
+    E.fetchJob(program, new PublicKey(address))
+      .then(async (j) => {
+        if (off) return;
+        setJob(j);
+        B.loadMeta(address, j.client.toBase58()).then((m) => !off && setMeta(m)).catch(() => {});
+        const withEvidence = j.milestones.filter((m) => m.submittedAt > 0 && m.evidenceUri.startsWith("sb:"));
+        const m = withEvidence[withEvidence.length - 1];
+        if (m) B.latestCheck(address, m.index, m.evidenceHash).then((c) => !off && setCheck(c)).catch(() => {});
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [program, address]);
+
+  if (!job) return <div className="preview-card skeleton">Reading the live job from Solana…</div>;
+  const photo = job.milestones.find((m) => m.evidenceUri.startsWith("sb:"));
+  const photoUrl = photo ? B.evidenceUrl(photo.evidenceUri) : null;
+  const inEscrow = job.totalAmount - job.releasedAmount - job.refundedAmount;
+
+  return (
+    <a className="preview-card" href={`#/job/${address}`}>
+      <div className="pc-top">
+        <span className="live">● Live job · devnet</span>
+        <span className={`badge ${job.status}`}>{job.status}</span>
+      </div>
+      <b className="pc-title">{meta?.title || "Construction job"}</b>
+      <span className="muted small">{meta?.site || short(address)}</span>
+      <div className="pc-stats">
+        <div>
+          <span>Paid</span>
+          <b className="okc">{E.fromBase(job.releasedAmount)}</b>
+        </div>
+        <div>
+          <span>In escrow</span>
+          <b>{E.fromBase(inEscrow)}</b>
+        </div>
+        <div>
+          <span>Total USDC</span>
+          <b>{E.fromBase(job.totalAmount)}</b>
+        </div>
+      </div>
+      <Progress job={job} />
+      <ul className="pc-list">
+        {job.milestones.map((m) => (
+          <li key={m.index} className={m.status}>
+            <span className="pc-dot">{m.status === "released" ? "✓" : m.index + 1}</span>
+            <span className="pc-label">{meta?.milestones?.[m.index]?.label || `Milestone ${m.index + 1}`}</span>
+            <span className="pc-amt">{E.fromBase(m.amount)}</span>
+            <span className={`badge ${m.status}`}>{STATUS_TEXT[m.status]}</span>
+          </li>
+        ))}
+      </ul>
+      {(photoUrl || check) && (
+        <div className="pc-evidence">
+          {photoUrl && <img src={photoUrl} alt="Site evidence" loading="lazy" />}
+          <div>
+            <span className="muted small">Evidence · SHA-256 on-chain</span>
+            {photo && <code>{photo.evidenceHash.slice(0, 20)}…</code>}
+            {check && (
+              <span className={`badge ${check.verdict}`}>
+                AI: {VERDICT_TEXT[check.verdict]}
+                {check.confidence != null ? ` · ${Math.round(check.confidence * 100)}%` : ""}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+      <span className="pc-open">Open this job →</span>
+    </a>
   );
 }
 

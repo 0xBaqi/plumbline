@@ -1,9 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import * as B from "./backend";
 
 const PROGRAM_ID = "3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo";
 const SETTLED_JOB = "5KY5cZgZ4atX2tY4yuipp2cQmQaHpSX287GWuCmsWaaW";
-const AI_JOB = "HUwHiv2D91CdfazzAj7DBu4D2Rj3fNbN8FsSfUVNB1Na";
 const explorer = (kind: "address" | "tx", v: string) => `https://explorer.solana.com/${kind}/${v}?cluster=devnet`;
 
 const STEPS = [
@@ -119,40 +118,145 @@ const ROADMAP = [
   ["Later", "Naira on/off-ramp partners, mainnet launch with a pilot developer, and BOQ import from quantity surveyors' sheets."],
 ];
 
-export default function Landing({ onCreate, canCreate }: { onCreate: () => void; canCreate: boolean }) {
+export const DEMO_JOB = "HUwHiv2D91CdfazzAj7DBu4D2Rj3fNbN8FsSfUVNB1Na";
+
+const SHORT_STEPS = [
+  { n: "1", title: "Lock", body: "Client deposits USDC per milestone into a program-owned vault." },
+  { n: "2", title: "Prove", body: "Contractor uploads a site photo; its SHA-256 goes on-chain." },
+  { n: "3", title: "Verify & pay", body: "Inspector approves, and the program pays the contractor." },
+];
+
+const WHY = [
+  ["Inspector or nothing", "No stage pays out until an independent inspector approves it on-chain."],
+  ["No hostage-taking", "A silent client can't sit on approved work: payout opens after the review window."],
+  ["Tamper-evident evidence", "Swap the photo after submission and the hash check catches it."],
+];
+
+export default function Landing({
+  onCreate,
+  canCreate,
+  preview,
+}: {
+  onCreate: () => void;
+  canCreate: boolean;
+  preview: ReactNode;
+}) {
   return (
     <div className="landing">
-      <section className="hero">
-        <p className="eyebrow">Construction escrow on Solana · built in Lagos</p>
-        <h1>Pay for building work only when it checks true.</h1>
-        <p className="lead">
-          A plumb line is the weighted string a mason holds against a wall to check it's true before the work moves on.
-          Plumbline does the same for money: the client locks USDC per stage, the contractor submits evidence, and an
-          independent inspector verifies it before a single dollar is released.
-        </p>
-        <div className="row">
-          <button className="primary" onClick={onCreate} disabled={!canCreate} title={canCreate ? "" : "Connect a wallet first"}>
-            Create a job
-          </button>
-          <a className="button" href={`#/job/${AI_JOB}`}>
-            See a live job
-          </a>
-          <a className="button ghostlink" href="#try">
-            Try it in 5 minutes ↓
-          </a>
+      <section className="hero2">
+        <div className="hero-copy">
+          <p className="eyebrow">Construction escrow on Solana · built in Lagos</p>
+          <h1>Pay for building work only when it checks true.</h1>
+          <p className="lead">
+            The client locks USDC per stage. The contractor uploads site evidence. An independent inspector verifies it
+            before the program releases a single dollar.
+          </p>
+          <div className="row">
+            <button className="primary big" onClick={onCreate} title={canCreate ? "" : "Connect a wallet first"}>
+              {canCreate ? "Create a job" : "Connect wallet to start"}
+            </button>
+            <a className="button big" href={`#/job/${DEMO_JOB}`}>
+              Open the live job →
+            </a>
+          </div>
+          <div className="proof-strip">
+            <span>● Live on Solana devnet</span>
+            <a href={explorer("address", PROGRAM_ID)} target="_blank" rel="noreferrer">
+              Program {PROGRAM_ID.slice(0, 4)}…{PROGRAM_ID.slice(-4)} ↗
+            </a>
+            <a href="https://github.com/0xBaqi/plumbline" target="_blank" rel="noreferrer">
+              Open source ↗
+            </a>
+          </div>
         </div>
-        <div className="proof-strip">
-          <span>● Live on Solana devnet</span>
+        <div className="hero-preview">{preview}</div>
+      </section>
+
+      <section className="strip3">
+        {SHORT_STEPS.map((s) => (
+          <div key={s.n}>
+            <span className="num">{s.n}</span>
+            <div>
+              <b>{s.title}</b>
+              <p>{s.body}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="block tight">
+        <div className="why">
+          {WHY.map(([t, d]) => (
+            <div key={t}>
+              <b>{t}</b>
+              <span>{d}</span>
+            </div>
+          ))}
+        </div>
+        <p className="more">
+          <a href="#/how/guarantees">All 8 rules the program enforces →</a>
+          <a href="#/how/ai">How the AI check works →</a>
+          <a href="#/how/try">Try it with three wallets →</a>
+        </p>
+      </section>
+
+      <section className="block tight">
+        <h2>Proof, not promises</h2>
+        <div className="proof">
           <a href={explorer("address", PROGRAM_ID)} target="_blank" rel="noreferrer">
-            Program {PROGRAM_ID.slice(0, 4)}…{PROGRAM_ID.slice(-4)} ↗
+            <b>The program</b>
+            <span>Anchor program deployed on Solana devnet ↗</span>
+          </a>
+          <a href={`#/job/${DEMO_JOB}`}>
+            <b>A live job</b>
+            <span>Photo fingerprinted on-chain, AI-checked, inspected, paid</span>
+          </a>
+          <a href={`#/job/${SETTLED_JOB}`}>
+            <b>A rejected-then-paid job</b>
+            <span>Submitted, rejected, resubmitted, approved, released</span>
           </a>
           <a href="https://github.com/0xBaqi/plumbline" target="_blank" rel="noreferrer">
-            Open source ↗
+            <b>The code</b>
+            <span>Program, tests, app and AI check ↗</span>
           </a>
         </div>
       </section>
+    </div>
+  );
+}
 
-      <section className="block">
+function useScrollTo(section?: string) {
+  useEffect(() => {
+    const el = section ? document.getElementById(`sec-${section}`) : null;
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    else window.scrollTo(0, 0);
+  }, [section]);
+}
+
+export function HowItWorks({ section }: { section?: string }) {
+  useScrollTo(section);
+  return (
+    <div className="landing how">
+      <section className="page-head">
+        <a className="muted small" href="#/">← Back to Plumbline</a>
+        <h1>How Plumbline works</h1>
+        <p className="lead">
+          The full picture: the problem, the flow, who does what, the rules the Solana program enforces, how the AI
+          check works and what's on-chain versus off.
+        </p>
+        <nav className="toc">
+          <a href="#/how/problem">Problem</a>
+          <a href="#/how/flow">Flow</a>
+          <a href="#/how/roles">Roles</a>
+          <a href="#/how/guarantees">Guarantees</a>
+          <a href="#/how/ai">AI check</a>
+          <a href="#/how/try">Try it</a>
+          <a href="#/how/faq">FAQ</a>
+          <a href="#/how/contact">Contact</a>
+        </nav>
+      </section>
+
+      <section id="sec-problem" className="block">
         <h2>The problem</h2>
         <div className="two-col">
           <div>
@@ -183,7 +287,7 @@ export default function Landing({ onCreate, canCreate }: { onCreate: () => void;
         </div>
       </section>
 
-      <section className="block">
+      <section id="sec-flow" className="block">
         <h2>How it works</h2>
         <div className="steps">
           {STEPS.map((s) => (
@@ -199,7 +303,7 @@ export default function Landing({ onCreate, canCreate }: { onCreate: () => void;
         </div>
       </section>
 
-      <section className="block">
+      <section id="sec-roles" className="block">
         <h2>Three roles, three wallets</h2>
         <p className="muted">
           Every job has exactly three parties, and the program won't let one wallet play two roles. The inspector is the
@@ -221,7 +325,7 @@ export default function Landing({ onCreate, canCreate }: { onCreate: () => void;
         </div>
       </section>
 
-      <section className="block">
+      <section id="sec-guarantees" className="block">
         <h2>What the program guarantees</h2>
         <p className="muted">
           These rules live in the Solana program itself (Rust, Anchor), not in our server. They're tested on a local
@@ -239,7 +343,7 @@ export default function Landing({ onCreate, canCreate }: { onCreate: () => void;
         </div>
       </section>
 
-      <section className="block">
+      <section id="sec-ai" className="block">
         <h2>The AI evidence check</h2>
         <div className="two-col">
           <div>
@@ -334,7 +438,7 @@ export default function Landing({ onCreate, canCreate }: { onCreate: () => void;
         </div>
       </section>
 
-      <section className="block" id="try">
+      <section id="sec-try" className="block">
         <h2>Try it in 5 minutes</h2>
         <ol className="try">
           <li>
@@ -358,7 +462,7 @@ export default function Landing({ onCreate, canCreate }: { onCreate: () => void;
           <li>Switch back to the Client, <b>Sign off</b> and <b>Release</b>. Check the Contractor's USDC balance.</li>
         </ol>
         <p className="muted small">
-          Don't want to set up wallets? Open the <a href={`#/job/${AI_JOB}`}>live job with an AI check</a> or a{" "}
+          Don't want to set up wallets? Open the <a href={`#/job/${DEMO_JOB}`}>live job with an AI check</a> or a{" "}
           <a href={`#/job/${SETTLED_JOB}`}>job that has already paid out</a>. Job pages are readable by anyone.
         </p>
       </section>
@@ -374,7 +478,7 @@ export default function Landing({ onCreate, canCreate }: { onCreate: () => void;
             <b>A job that paid out</b>
             <span>Submitted, rejected, resubmitted, approved, signed off, released</span>
           </a>
-          <a href={`#/job/${AI_JOB}`}>
+          <a href={`#/job/${DEMO_JOB}`}>
             <b>A job with real evidence</b>
             <span>Foundation reinforcement photo, fingerprint on-chain, AI check</span>
           </a>
@@ -385,7 +489,7 @@ export default function Landing({ onCreate, canCreate }: { onCreate: () => void;
         </div>
       </section>
 
-      <section className="block">
+      <section id="sec-faq" className="block">
         <h2>Questions</h2>
         <div className="faq">
           {FAQ.map(([q, a]) => (
@@ -409,7 +513,7 @@ export default function Landing({ onCreate, canCreate }: { onCreate: () => void;
         </div>
       </section>
 
-      <section className="block about">
+      <section id="sec-contact" className="block about">
         <div className="two-col">
           <div>
             <h2>Built by Baronal Labs</h2>
