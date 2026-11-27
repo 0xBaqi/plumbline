@@ -1,5 +1,5 @@
 import { AnchorProvider, BN, Program, type Idl } from "@coral-xyz/anchor";
-import { PublicKey, type TransactionInstruction } from "@solana/web3.js";
+import { PublicKey, SystemProgram, type TransactionInstruction } from "@solana/web3.js";
 import {
   createAssociatedTokenAccountIdempotentInstruction,
   getAssociatedTokenAddressSync,
@@ -152,7 +152,14 @@ export async function createJob(
       new BN(args.reviewWindowSecs),
       new BN(args.deadline)
     )
-    .accountsPartial({ client, mint: args.mint, job, vault, tokenProgram: TOKEN_PROGRAM_ID })
+    .accountsPartial({
+      client,
+      mint: args.mint,
+      job,
+      vault,
+      tokenProgram: TOKEN_PROGRAM_ID,
+      systemProgram: SystemProgram.programId,
+    })
     .rpc();
   return { sig, job };
 }
@@ -161,7 +168,7 @@ export function fundJob(program: Program, job: Job) {
   const clientToken = getAssociatedTokenAddressSync(job.mint, job.client);
   return program.methods
     .fundJob()
-    .accountsPartial({ client: job.client, job: job.address, vault: vaultPda(job.address), clientToken })
+    .accountsPartial({ client: job.client, job: job.address, vault: vaultPda(job.address), clientToken, tokenProgram: TOKEN_PROGRAM_ID })
     .rpc();
 }
 
@@ -194,7 +201,7 @@ export function releaseMilestone(program: Program, caller: PublicKey, job: Job, 
   ];
   return program.methods
     .releaseMilestone(index)
-    .accountsPartial({ caller, job: job.address, vault: vaultPda(job.address), contractorToken })
+    .accountsPartial({ caller, job: job.address, vault: vaultPda(job.address), contractorToken, tokenProgram: TOKEN_PROGRAM_ID })
     .preInstructions(pre)
     .rpc();
 }
@@ -203,7 +210,7 @@ export function reclaimRemaining(program: Program, job: Job) {
   const clientToken = getAssociatedTokenAddressSync(job.mint, job.client);
   return program.methods
     .reclaimRemaining()
-    .accountsPartial({ client: job.client, job: job.address, vault: vaultPda(job.address), clientToken })
+    .accountsPartial({ client: job.client, job: job.address, vault: vaultPda(job.address), clientToken, tokenProgram: TOKEN_PROGRAM_ID })
     .rpc();
 }
 
@@ -211,7 +218,7 @@ export function reclaimRemaining(program: Program, job: Job) {
 export function closeJob(program: Program, job: Job) {
   return program.methods
     .closeJob()
-    .accountsPartial({ client: job.client, job: job.address, vault: vaultPda(job.address) })
+    .accountsPartial({ client: job.client, job: job.address, vault: vaultPda(job.address), tokenProgram: TOKEN_PROGRAM_ID })
     .rpc();
 }
 
