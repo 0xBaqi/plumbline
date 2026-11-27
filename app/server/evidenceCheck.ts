@@ -51,7 +51,13 @@ export interface CheckRecord {
   observed_stage: string | null;
   reasons: string[];
   model: string | null;
+  created_at?: string;
 }
+
+/** A forced re-run is refused until the last check on the same file is this old. */
+export const RERUN_COOLDOWN_MS = 10 * 60 * 1000;
+/** Model calls allowed per milestone in any 24 hours (protects the AI quota from spam). */
+export const DAILY_RUNS_PER_MILESTONE = 5;
 
 export interface Deps {
   loadJob(job: string): Promise<OnchainJob | null>;
@@ -62,6 +68,9 @@ export interface Deps {
   vision(input: VisionInput): Promise<VisionOutput>;
   modelName: string;
   save(rec: CheckRecord): Promise<void>;
+  /** How many checks were saved for this milestone since `sinceIso`. */
+  countSince?(job: string, milestone: number, sinceIso: string): Promise<number>;
+  now?(): number;
 }
 
 export class CheckError extends Error {
@@ -155,9 +164,22 @@ export async function runCheck(
   if (!m) throw new CheckError(400, "Milestone index out of range");
   if (!CHECKABLE.has(m.status)) throw new CheckError(409, `Milestone is ${m.status}; nothing to check`);
 
-  if (!input.force) {
-    const cached = await deps.findCached(job, index, m.evidenceHash);
-    if (cached) return { ...cached, cached: true };
+  const now = deps.now?.() ?? Date.now();
+  const cached = await deps.findCached(job, index, m.evidenceHash);
+  if (cached) {
+    if (!input.force) return { ...cached, cached: true };
+    const age = cached.created_at ? now - Date.parse(cached.created_at) : Infinity;
+    if (age < RERUN_COOLDOWN_MS) {
+      const wait = Math.ceil((RERUN_COOLDOWN_MS - age) / 60000);
+      throw new CheckError(429, `This photo was checked moments ago. You can re-run the check in ${wait} min.`);
+    }
+  }
+  if (deps.countSince) {
+    const runs = await deps.countSince(job, index, new Date(now - 24 * 3600 * 1000).toISOString());
+    if (runs >= DAILY_RUNS_PER_MILESTONE) {
+      if (cached) return { ...cached, cached: true };
+      throw new CheckError(429, "This milestone reached its daily limit of AI checks. Try again tomorrow.");
+    }
   }
 
   const path = evidencePath(m.evidenceUri, job, index);

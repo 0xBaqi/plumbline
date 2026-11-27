@@ -319,6 +319,9 @@ flowchart TD
   stages (setting out → foundation → DPC → oversite → blockwork → lintel → wall plate → roofing), so "roofing" claimed
   with a photo of rebar work is caught.
 - **Same answer for everyone.** Reports are stored, so the client, contractor and inspector all see the same verdict.
+- **Can't be spammed.** A forced re-run waits 10 minutes after the last check of the same file, and each milestone
+  gets at most 5 model calls per 24 hours. Limits are counted from stored reports, so they hold across every server
+  instance.
 
 ---
 
@@ -443,7 +446,7 @@ and devnet USDC from [faucet.circle.com](https://faucet.circle.com), then follow
 |---|---|---|
 | `tests/milestone_escrow.ts` | 11 | `anchor test` on a local validator with the compiled program |
 | `tests-native/tests/flow.rs` | 4 | Native, in-process with `solana-program-test` and the real SPL Token program |
-| `app/server/evidenceCheck.test.ts` | 10 | `npx tsx --test server/evidenceCheck.test.ts` (AI check logic, providers mocked) |
+| `app/server/evidenceCheck.test.ts` | 12 | `npx tsx --test server/evidenceCheck.test.ts` (AI check logic, providers mocked) |
 | `scripts/live-e2e.ts`, `scripts/blink-e2e.ts` | end-to-end | Against devnet, Supabase and the deployed API |
 
 Covered scenarios:
@@ -459,7 +462,7 @@ Covered scenarios:
 - reclaim blocked before the deadline; approved work still payable after it
 - reclaim of unverified milestones after the deadline marks the job completed
 - `close_job`: blocked while money is held, client-only, rent returned, unfunded jobs cancellable
-- AI check: refuses unsubmitted milestones, foreign evidence paths and tampered files; caches by hash
+- AI check: refuses unsubmitted milestones, foreign evidence paths and tampered files; caches by hash; re-run cooldown (10 min) and daily cap (5 model calls per milestone)
 
 ---
 

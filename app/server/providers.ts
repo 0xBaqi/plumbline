@@ -197,7 +197,7 @@ export function realDeps(): Deps {
     async findCached(job, milestone, hash): Promise<CheckRecord | null> {
       const { data } = await supabase
         .from("ai_checks")
-        .select("job, milestone, evidence_hash, hash_verified, verdict, confidence, observed_stage, reasons, model")
+        .select("job, milestone, evidence_hash, hash_verified, verdict, confidence, observed_stage, reasons, model, created_at")
         .eq("job", job)
         .eq("milestone", milestone)
         .eq("evidence_hash", hash)
@@ -205,6 +205,17 @@ export function realDeps(): Deps {
         .limit(1)
         .maybeSingle();
       return (data as CheckRecord) ?? null;
+    },
+
+    async countSince(job, milestone, sinceIso) {
+      const { count, error } = await supabase
+        .from("ai_checks")
+        .select("id", { count: "exact", head: true })
+        .eq("job", job)
+        .eq("milestone", milestone)
+        .gte("created_at", sinceIso);
+      if (error) throw new Error(`ai_checks count failed: ${error.message}`);
+      return count ?? 0;
     },
 
     async download(path) {

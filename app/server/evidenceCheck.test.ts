@@ -184,3 +184,31 @@ test("OpenAI-compatible provider sends the photo as a data URL and returns the t
     globalThis.fetch = realFetch;
   }
 });
+
+test("forced re-run is refused inside the cooldown, allowed after it", async () => {
+  const now = Date.parse("2026-11-27T12:00:00Z");
+  const recent = { job: JOB, milestone: 1, evidence_hash: hashOf(photo), hash_verified: true, verdict: "supported" as const,
+    confidence: 0.9, observed_stage: "x", reasons: [], model: "m", created_at: "2026-11-27T11:55:00Z" };
+  const a = fakeDeps({ findCached: async () => recent, now: () => now });
+  await assert.rejects(runCheck({ job: JOB, index: 1, force: true }, a.deps), (e: CheckError) => e.status === 429);
+  assert.equal(a.calls(), 0);
+
+  const old = { ...recent, created_at: "2026-11-27T11:40:00Z" };
+  const b = fakeDeps({ findCached: async () => old, now: () => now });
+  const r = await runCheck({ job: JOB, index: 1, force: true }, b.deps);
+  assert.equal(r.cached, false);
+  assert.equal(b.calls(), 1);
+});
+
+test("daily cap: returns the last report instead of calling the model again", async () => {
+  const last = { job: JOB, milestone: 1, evidence_hash: hashOf(photo), hash_verified: true, verdict: "unclear" as const,
+    confidence: 0.4, observed_stage: "x", reasons: [], model: "m", created_at: "2026-11-26T00:00:00Z" };
+  const a = fakeDeps({ findCached: async () => last, countSince: async () => 5 });
+  const r = await runCheck({ job: JOB, index: 1, force: true }, a.deps);
+  assert.equal(r.cached, true);
+  assert.equal(a.calls(), 0);
+
+  const b = fakeDeps({ countSince: async () => 5 });
+  await assert.rejects(runCheck({ job: JOB, index: 1 }, b.deps), (e: CheckError) => e.status === 429);
+  assert.equal(b.calls(), 0);
+});
