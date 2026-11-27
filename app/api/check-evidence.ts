@@ -1,6 +1,6 @@
 // Vercel function: POST /api/check-evidence  { "job": "<job address>", "index": 0, "force": false }
-import { CheckError, runCheck } from "../server/evidenceCheck";
-import { realDeps } from "../server/providers";
+import { CheckError, runCheck } from "../server/evidenceCheck.js";
+import { realDeps } from "../server/providers.js";
 
 export const config = { maxDuration: 60 };
 

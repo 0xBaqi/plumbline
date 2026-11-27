@@ -9,8 +9,8 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 // Plain JSON imports crash under Node ESM on Vercel; require() is portable and traced by the bundler.
 const idl = createRequire(import.meta.url)("../src/idl.json");
-import type { CheckRecord, Deps, JobMeta, OnchainJob, VisionInput } from "./evidenceCheck";
-import { CheckError } from "./evidenceCheck";
+import type { CheckRecord, Deps, JobMeta, OnchainJob, VisionInput } from "./evidenceCheck.js";
+import { CheckError } from "./evidenceCheck.js";
 
 const env = (k: string) => process.env[k];
 const required = (k: string) => {
