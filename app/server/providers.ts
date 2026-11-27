@@ -1,16 +1,12 @@
-/** Real implementations of the evidence-check dependencies (Solana, Supabase, vision models). */
-import * as anchorNs from "@coral-xyz/anchor";
-import type { Idl } from "@coral-xyz/anchor";
-// Anchor ships CommonJS; under Node ESM its named exports live on `default`.
-const { Program } = ((anchorNs as any).default ?? anchorNs) as typeof anchorNs;
-import { Connection, PublicKey } from "@solana/web3.js";
+/** Real implementations of the evidence-check dependencies (Solana RPC, Supabase, vision models). */
 import { createClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
-// Plain JSON imports crash under Node ESM on Vercel; require() is portable and traced by the bundler.
-const idl = createRequire(import.meta.url)("../src/idl.json");
 import type { CheckRecord, Deps, JobMeta, OnchainJob, VisionInput } from "./evidenceCheck.js";
 import { CheckError } from "./evidenceCheck.js";
+import { fetchJob } from "./jobAccount.js";
+
+/** Must match declare_id! in the program. */
+export const PROGRAM_ID = "3FtDNgwtU5EktEUDVgFx9wx1vmse2tLuCXRM3bvcX5Vo";
 
 const env = (k: string) => process.env[k];
 const required = (k: string) => {
@@ -63,27 +59,11 @@ async function anthropic(input: VisionInput, key: string, model: string) {
   return j?.content?.map((c: any) => c.text ?? "").join("") ?? "";
 }
 
-/** Maps a decoded (camelCase) Job account to what the check needs. */
-export function jobFromAccount(a: any): OnchainJob {
-  const key = (e: any) => Object.keys(e)[0];
-  return {
-    status: key(a.status),
-    milestones: a.milestones.slice(0, a.milestoneCount).map((m: any) => ({
-      status: key(m.status),
-      evidenceHash: Buffer.from(m.evidenceHash).toString("hex"),
-      evidenceUri: m.evidenceUri,
-      amount: Number(m.amount),
-    })),
-  };
-}
-
 export function realDeps(): Deps {
   const supabase = createClient(required("SUPABASE_URL"), required("SUPABASE_SERVICE_ROLE_KEY"), {
     auth: { persistSession: false },
   });
-  const connection = new Connection(env("SOLANA_RPC_URL") || "https://api.devnet.solana.com", "confirmed");
-  // Program (not the raw coder) converts the IDL to camelCase, same as the frontend.
-  const program = new Program(idl as Idl, { connection } as any);
+  const rpcUrl = env("SOLANA_RPC_URL") || "https://api.devnet.solana.com";
 
   const geminiKey = env("GEMINI_API_KEY");
   const anthropicKey = env("ANTHROPIC_API_KEY");
@@ -96,9 +76,7 @@ export function realDeps(): Deps {
     modelName,
 
     async loadJob(job): Promise<OnchainJob | null> {
-      const a: any = await (program.account as any).job.fetchNullable(new PublicKey(job));
-      if (!a) return null;
-      return jobFromAccount(a);
+      return fetchJob(rpcUrl, PROGRAM_ID, job);
     },
 
 

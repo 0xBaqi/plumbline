@@ -7,7 +7,8 @@ import type { Idl } from "@coral-xyz/anchor";
 const { Program, BN } = ((anchorNs as any).default ?? anchorNs) as typeof anchorNs;
 import { PublicKey } from "@solana/web3.js";
 import idl from "../src/idl.json";
-import { jobFromAccount } from "./providers";
+import { decodeJob, JOB_DISCRIMINATOR } from "./jobAccount";
+import { PROGRAM_ID } from "./providers";
 import { Connection } from "@solana/web3.js";
 import { buildPrompt, CheckError, normalizeVision, runCheck, type CheckRecord, type Deps } from "./evidenceCheck";
 
@@ -99,25 +100,34 @@ test("prompt names the claimed milestone and its BOQ scope", () => {
   assert.match(p, /Roofing {3}<-- being claimed now/);
 });
 
-test("server can decode a Job account from the IDL", () => {
+test("hand-written decoder matches Anchor's encoding of a Job account", async () => {
   const program = new Program(idl as Idl, { connection: new Connection("http://127.0.0.1:1") } as any);
   const coder = program.coder.accounts;
   const empty: any = { amount: new BN(0), status: { pending: {} }, clientApproved: false, evidenceHash: new Array(32).fill(0), evidenceUri: "", submittedAt: new BN(0), attestedAt: new BN(0) };
   const ms = Array.from({ length: 6 }, () => ({ ...empty }));
-  ms[0] = { ...empty, amount: new BN(5), status: { submitted: {} }, evidenceUri: `sb:${JOB}/0/x.jpg` };
+  const h = Array.from(createHash("sha256").update("roof").digest());
+  ms[0] = { ...empty, amount: new BN(2_000_000), status: { released: {} }, evidenceHash: h, evidenceUri: `sb:${JOB}/0/abc.jpg`, submittedAt: new BN(5), attestedAt: new BN(6) };
+  ms[1] = { ...empty, amount: new BN(3_000_000), status: { submitted: {} }, clientApproved: true, evidenceUri: "sb:x/1/" + "y".repeat(80) };
+  ms[2] = { ...empty, amount: new BN(1), status: { pending: {} } };
   const k = PublicKey.default;
-  return coder
-    .encode("job", {
-      client: k, contractor: k, inspector: k, mint: k, jobId: new BN(1), totalAmount: new BN(5),
-      releasedAmount: new BN(0), refundedAmount: new BN(0), reviewWindow: new BN(60), deadline: new BN(99),
-      milestoneCount: 1, status: { active: {} }, bump: 255, vaultBump: 254, milestones: ms,
-    })
-    .then((buf) => {
-      const j = jobFromAccount(coder.decode("job", buf));
-      assert.equal(j.status, "active");
-      assert.equal(j.milestones.length, 1);
-      assert.equal(j.milestones[0].status, "submitted");
-      assert.equal(j.milestones[0].evidenceUri, `sb:${JOB}/0/x.jpg`);
-      assert.equal(j.milestones[0].evidenceHash, "00".repeat(32));
-    });
+  const buf = await coder.encode("job", {
+    client: k, contractor: k, inspector: k, mint: k, jobId: new BN(7), totalAmount: new BN(5_000_001),
+    releasedAmount: new BN(2_000_000), refundedAmount: new BN(0), reviewWindow: new BN(3600), deadline: new BN(99),
+    milestoneCount: 3, status: { active: {} }, bump: 255, vaultBump: 254, milestones: ms,
+  });
+  assert.deepEqual(Array.from(buf.subarray(0, 8)), JOB_DISCRIMINATOR);
+  const j = decodeJob(new Uint8Array(buf));
+  assert.equal(j.status, "active");
+  assert.equal(j.milestones.length, 3);
+  assert.deepEqual(j.milestones[0], { status: "released", evidenceHash: hashOf(new TextEncoder().encode("roof")), evidenceUri: `sb:${JOB}/0/abc.jpg`, amount: 2_000_000 });
+  assert.equal(j.milestones[1].status, "submitted");
+  assert.equal(j.milestones[1].evidenceUri.length, 87);
+  assert.equal(j.milestones[2].amount, 1);
+  assert.throws(() => decodeJob(new Uint8Array(buf.subarray(0, 100))), /truncated/);
+  const wrong = new Uint8Array(buf); wrong[0] ^= 1;
+  assert.throws(() => decodeJob(wrong), /Not a Plumbline job/);
+});
+
+test("server program ID matches the deployed IDL", () => {
+  assert.equal(PROGRAM_ID, (idl as any).address);
 });
