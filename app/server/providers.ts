@@ -19,9 +19,17 @@ const toBase64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
 
 /** Retries model calls on overload/rate-limit responses (429, 500, 503) with backoff. */
 async function fetchWithRetry(url: string, init: RequestInit, label: string): Promise<Response> {
-  const delays = [1500, 4000, 8000];
+  const delays = [1000, 3000];
   for (let attempt = 0; ; attempt++) {
-    const r = await fetch(url, init);
+    let r: Response;
+    try {
+      r = await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) });
+    } catch {
+      // Treat a hung request like an overload so the caller can fall back.
+      if (attempt >= delays.length) throw new CheckError(503, `${label} is busy right now. Try the check again in a minute.`);
+      await new Promise((res) => setTimeout(res, delays[attempt]));
+      continue;
+    }
     if (r.ok || ![429, 500, 503].includes(r.status) || attempt >= delays.length) {
       if (!r.ok) {
         const busy = [429, 503].includes(r.status);
@@ -36,7 +44,7 @@ async function fetchWithRetry(url: string, init: RequestInit, label: string): Pr
   }
 }
 
-async function gemini(input: VisionInput, key: string, model: string) {
+async function geminiOnce(input: VisionInput, key: string, model: string) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
   const r = await fetchWithRetry(url, {
     method: "POST",
@@ -55,6 +63,45 @@ async function gemini(input: VisionInput, key: string, model: string) {
   }, "The AI model");
   const j: any = await r.json();
   return j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
+}
+
+/** Other Flash models this key can use, newest first (asks Google rather than hard-coding names). */
+async function fallbackGeminiModels(key: string, exclude: string): Promise<string[]> {
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}&pageSize=200`, {
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!r.ok) return [];
+    const j: any = await r.json();
+    return (j.models ?? [])
+      .filter((m: any) => (m.supportedGenerationMethods ?? []).includes("generateContent"))
+      .map((m: any) => String(m.name).replace(/^models\//, ""))
+      .filter((n: string) => /flash/.test(n) && !/(image|tts|audio|live|embed|thinking|preview|exp)/.test(n) && n !== exclude)
+      .sort((a: string, b: string) => b.localeCompare(a, undefined, { numeric: true }))
+      .slice(0, 2);
+  } catch {
+    return [];
+  }
+}
+
+/** Tries the configured model, then up to two other available Flash models if it's overloaded or retired. */
+export async function gemini(input: VisionInput, key: string, model: string, used: { model: string }) {
+  try {
+    return await geminiOnce(input, key, model);
+  } catch (e) {
+    const retryable = e instanceof CheckError && (e.status === 503 || /error 404/.test(e.message));
+    if (!retryable) throw e;
+    for (const alt of await fallbackGeminiModels(key, model)) {
+      try {
+        const out = await geminiOnce(input, key, alt);
+        used.model = alt;
+        return out;
+      } catch {
+        /* try the next one */
+      }
+    }
+    throw e;
+  }
 }
 
 async function anthropic(input: VisionInput, key: string, model: string) {
@@ -89,7 +136,7 @@ export function realDeps(): Deps {
     ? env("GEMINI_MODEL") || "gemini-3.8-flash"
     : env("ANTHROPIC_MODEL") || "claude-haiku-5-5";
 
-  return {
+  const deps: Deps = {
     modelName,
 
     async loadJob(job): Promise<OnchainJob | null> {
@@ -128,14 +175,17 @@ export function realDeps(): Deps {
     },
 
     async vision(input) {
-      return geminiKey
-        ? gemini(input, geminiKey, modelName)
-        : anthropic(input, anthropicKey!, modelName);
+      if (!geminiKey) return anthropic(input, anthropicKey!, modelName);
+      const used = { model: modelName };
+      const out = await gemini(input, geminiKey, modelName, used);
+      deps.modelName = used.model; // record which model actually answered
+      return out;
     },
 
     async save(rec) {
       const { error } = await supabase.from("ai_checks").insert(rec);
       if (error) console.error("ai_checks insert failed", error);
     },
-  } as Deps;
+  };
+  return deps;
 }

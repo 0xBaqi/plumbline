@@ -131,3 +131,32 @@ test("hand-written decoder matches Anchor's encoding of a Job account", async ()
 test("server program ID matches the deployed IDL", () => {
   assert.equal(PROGRAM_ID, (idl as any).address);
 });
+
+test("Gemini falls back to another available Flash model when the configured one stays busy", async () => {
+  const { gemini } = await import("./providers");
+  const realFetch = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = (async (url: any) => {
+    const u = String(url);
+    calls.push(u.replace(/\?key=.*/, ""));
+    if (u.includes("/models?key=")) {
+      return new Response(JSON.stringify({ models: [
+        { name: "models/gemini-9-flash", supportedGenerationMethods: ["generateContent"] },
+        { name: "models/gemini-9-flash-image", supportedGenerationMethods: ["generateContent"] },
+        { name: "models/gemini-9-pro", supportedGenerationMethods: ["generateContent"] },
+        { name: "models/busy-flash", supportedGenerationMethods: ["generateContent"] },
+      ] }));
+    }
+    if (u.includes("busy-flash:generateContent")) return new Response("overloaded", { status: 503 });
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"verdict":"supported"}' }] } }] }));
+  }) as any;
+  try {
+    const used = { model: "busy-flash" };
+    const out = await gemini({ prompt: "p", file: { bytes: new Uint8Array([1]), mime: "image/jpeg" } }, "k", "busy-flash", used);
+    assert.match(out, /supported/);
+    assert.equal(used.model, "gemini-9-flash");
+    assert.ok(!calls.some((c) => c.includes("image:generateContent") || c.includes("pro:generateContent")));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
