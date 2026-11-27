@@ -24,12 +24,14 @@ async function fetchWithRetry(url: string, init: RequestInit, label: string): Pr
     let r: Response;
     try {
       r = await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) });
-    } catch {
+    } catch (err) {
+      console.warn(`[ai] ${label} request failed (attempt ${attempt + 1}): ${(err as Error)?.name} ${(err as Error)?.message}`);
       // Treat a hung request like an overload so the caller can fall back.
       if (attempt >= delays.length) throw new CheckError(503, `${label} is busy right now. Try the check again in a minute.`);
       await new Promise((res) => setTimeout(res, delays[attempt]));
       continue;
     }
+    if (!r.ok) console.warn(`[ai] ${url.replace(/\?key=.*/, "")} -> ${r.status} (attempt ${attempt + 1})`);
     if (r.ok || ![429, 500, 503].includes(r.status) || attempt >= delays.length) {
       if (!r.ok) {
         const busy = [429, 503].includes(r.status);
@@ -71,7 +73,10 @@ async function fallbackGeminiModels(key: string, exclude: string): Promise<strin
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${key}&pageSize=200`, {
       signal: AbortSignal.timeout(5_000),
     });
-    if (!r.ok) return [];
+    if (!r.ok) {
+      console.warn(`[ai] listing models failed: ${r.status}`);
+      return [];
+    }
     const j: any = await r.json();
     return (j.models ?? [])
       .filter((m: any) => (m.supportedGenerationMethods ?? []).includes("generateContent"))
@@ -91,7 +96,9 @@ export async function gemini(input: VisionInput, key: string, model: string, use
   } catch (e) {
     const retryable = e instanceof CheckError && (e.status === 503 || /error 404/.test(e.message));
     if (!retryable) throw e;
-    for (const alt of await fallbackGeminiModels(key, model)) {
+    const alts = await fallbackGeminiModels(key, model);
+    console.warn(`[ai] ${model} unavailable (${(e as Error).message}); fallbacks: ${alts.join(", ") || "none"}`);
+    for (const alt of alts) {
       try {
         const out = await geminiOnce(input, key, alt);
         used.model = alt;
