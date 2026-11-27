@@ -41,12 +41,23 @@ const STATUS_TEXT: Record<E.MilestoneStatus, string> = {
   cancelled: "Refunded to client",
 };
 
+/** Read-only wallet so anyone can view jobs without connecting. It refuses to sign. */
+const READ_ONLY_WALLET = {
+  publicKey: PublicKey.default,
+  signTransaction: async () => {
+    throw new Error("Connect a wallet to do that");
+  },
+  signAllTransactions: async () => {
+    throw new Error("Connect a wallet to do that");
+  },
+} as any;
+
+/** Program bound to the connected wallet, or a read-only one when no wallet is connected. */
 function useProgram() {
   const { connection } = useConnection();
   const wallet = useAnchorWallet();
   return useMemo(() => {
-    if (!wallet) return null;
-    const provider = new AnchorProvider(connection, wallet, { commitment: "confirmed" });
+    const provider = new AnchorProvider(connection, wallet ?? READ_ONLY_WALLET, { commitment: "confirmed" });
     return E.getProgram(provider);
   }, [connection, wallet]);
 }
@@ -131,7 +142,7 @@ function Home() {
   const [lookup, setLookup] = useState("");
 
   useEffect(() => {
-    if (!program || !publicKey) return setJobs(null);
+    if (!publicKey) return setJobs(null);
     E.fetchMyJobs(program, publicKey).then(setJobs).catch((e) => setErr(E.errMsg(e)));
   }, [program, publicKey]);
 
@@ -240,7 +251,7 @@ function CreateJob({ run }: { run: Run }) {
 
   const submit = async () => {
     setErr("");
-    if (!program || !publicKey) return;
+    if (!publicKey) return;
     let c: PublicKey, i: PublicKey, m: PublicKey;
     try {
       c = new PublicKey(contractor.trim());
@@ -367,7 +378,7 @@ function JobView({ address, run }: { address: string; run: Run }) {
   }, [address]);
 
   const refresh = useCallback(async () => {
-    if (!program || !jobKey) return;
+    if (!jobKey) return;
     try {
       const j = await E.fetchJob(program, jobKey);
       setJob(j);
@@ -383,7 +394,6 @@ function JobView({ address, run }: { address: string; run: Run }) {
   }, [refresh]);
 
   if (!jobKey) return <p className="error center">Invalid job address.</p>;
-  if (!program) return <p className="muted center">Connect a wallet to load this job.</p>;
   if (err) return <p className="error center">{err}</p>;
   if (!job) return <p className="muted center">Loading job…</p>;
 
@@ -436,6 +446,12 @@ function JobView({ address, run }: { address: string; run: Run }) {
             </div>
           ))}
         </div>
+
+        {!publicKey && (
+          <div className="callout muted">
+            You're viewing this job read-only. Connect the client, contractor or inspector wallet to act on it.
+          </div>
+        )}
 
         <p className="muted small">
           Review window {fmtDuration(job.reviewWindow)} · Deadline {fmtDate(job.deadline)}
