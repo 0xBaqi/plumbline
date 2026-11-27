@@ -5,6 +5,7 @@ import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
 import { PublicKey } from "@solana/web3.js";
 import * as E from "./escrow";
 import * as B from "./backend";
+import Landing from "./Landing";
 
 // ---- tiny hash router ------------------------------------------------------
 function useRoute() {
@@ -148,50 +149,36 @@ function Home() {
 
   return (
     <>
-      <section className="hero">
-        <h1>Pay for construction work only when it's verified.</h1>
-        <p>
-          The client locks USDC per milestone. The contractor submits evidence. An independent inspector
-          attests the work before a single dollar moves. No more paying for a roof that was never built.
-        </p>
-        <div className="flow">
-          <div><b>1</b> Client locks USDC</div>
-          <div><b>2</b> Contractor submits evidence</div>
-          <div><b>3</b> Inspector attests</div>
-          <div><b>4</b> Milestone pays out</div>
-        </div>
-        <div className="row">
-          <button className="primary" onClick={() => go("new")} disabled={!publicKey}>
-            Create a job
-          </button>
-          <form
-            className="lookup"
-            onSubmit={(e) => {
-              e.preventDefault();
-              try {
-                new PublicKey(lookup.trim());
-                go(`job/${lookup.trim()}`);
-              } catch {
-                setErr("That isn't a valid job address");
-              }
-            }}
-          >
-            <input placeholder="Open a job by address" value={lookup} onChange={(e) => setLookup(e.target.value)} />
-            <button>Open</button>
-          </form>
-        </div>
-      </section>
-
-      {!publicKey ? (
-        <p className="muted center">Connect a wallet to see jobs where you're the client, contractor or inspector.</p>
-      ) : (
-        <section>
-          <h2>Your jobs</h2>
+      {publicKey && (
+        <section className="block mine">
+          <div className="mine-head">
+            <h2>Your jobs</h2>
+            <div className="row">
+              <button className="primary" onClick={() => go("new")}>
+                Create a job
+              </button>
+              <form
+                className="lookup"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  try {
+                    new PublicKey(lookup.trim());
+                    go(`job/${lookup.trim()}`);
+                  } catch {
+                    setErr("That isn't a valid job address");
+                  }
+                }}
+              >
+                <input placeholder="Open a job by address" value={lookup} onChange={(e) => setLookup(e.target.value)} />
+                <button>Open</button>
+              </form>
+            </div>
+          </div>
           {err && <p className="error">{err}</p>}
           {jobs === null ? (
             <p className="muted">Loading…</p>
           ) : jobs.length === 0 ? (
-            <p className="muted">No jobs yet.</p>
+            <p className="muted">No jobs yet for this wallet. Create one, or open one by address.</p>
           ) : (
             <div className="cards">
               {jobs.map((j) => {
@@ -215,6 +202,8 @@ function Home() {
           )}
         </section>
       )}
+
+      <Landing onCreate={() => go("new")} canCreate={!!publicKey} />
     </>
   );
 }
@@ -672,11 +661,12 @@ function alertBox(msg: string) {
 }
 
 function EvidencePreview({ uri }: { uri: string }) {
+  const [broken, setBroken] = useState(false);
   const url = B.evidenceUrl(uri);
-  if (!url || /\.pdf$/i.test(uri)) return null;
+  if (!url || broken || /\.pdf$/i.test(uri)) return null;
   return (
     <a href={url} target="_blank" rel="noreferrer" className="preview">
-      <img src={url} alt="Submitted evidence" loading="lazy" />
+      <img src={url} alt="Submitted evidence" loading="lazy" onError={() => setBroken(true)} />
     </a>
   );
 }
