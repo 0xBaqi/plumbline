@@ -48,7 +48,7 @@ async function open(page, hash) {
 // ---- title cards --------------------------------------------------------------
 const cardCtx = await browser.newContext({
   viewport: { width: W, height: H }, deviceScaleFactor: SCALE,
-  recordVideo: { dir: OUT, size: { width: 1920, height: 1080 } },
+  recordVideo: { dir: OUT, size: { width: W, height: H } },
 });
 const cardHtml = fs.readFileSync(`${DIR}/card.html`, "utf8");
 async function card(name, html, secs) {

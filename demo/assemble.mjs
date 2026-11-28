@@ -11,7 +11,7 @@ for (const [i, c] of clips.entries()) {
   const out = path.join(dir, `part-${String(i).padStart(2, "0")}.mp4`);
   execFileSync(FF, [
     "-y", "-loglevel", "error", "-ss", String(Math.max(0, c.trim - 0.1)), "-i", c.file,
-    "-vf", "scale=1920:1080:flags=lanczos,fps=30,format=yuv420p,fade=t=in:st=0:d=0.25",
+    "-vf", "crop=1280:720:0:0,scale=1920:1080:flags=lanczos,fps=30,format=yuv420p,fade=t=in:st=0:d=0.25",
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-an", out,
   ]);
   parts.push(out);

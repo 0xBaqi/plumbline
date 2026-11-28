@@ -344,8 +344,12 @@ POST /api/actions/release?job=<job>&index=N  → unsigned transaction: create th
   and instructions were checked against web3.js over randomized runs and match exactly.
 - **Proven on devnet:** in [`scripts/blink-e2e.ts`](scripts/blink-e2e.ts) a wallet with no role on the job opened the
   Blink, signed, and the contractor received exactly 1.2.
-- **Try it:** [open the "Office block, Yaba" payout on dial.to](https://dial.to/?action=solana-action:https%3A%2F%2Fplumbline.baronal.xyz%2Fapi%2Factions%2Frelease%3Fjob%3DFzAUBkwVM9JfNsfCkf7NnsYpRFMKkS46BYgfBVXYatSw&cluster=devnet).
-  Milestone 2 is approved and waiting. Connect a devnet wallet and release it.
+- **Try it:** milestone 2 of the ["Office block, Yaba" job](https://plumbline.baronal.xyz/#/job/FzAUBkwVM9JfNsfCkf7NnsYpRFMKkS46BYgfBVXYatSw)
+  is approved and waiting. Open it in the app, connect any devnet wallet and press **Release**: the button appears for
+  every wallet, not just the parties. Blink-aware clients can render the same payout from the Action URL
+  `https://plumbline.baronal.xyz/api/actions/release?job=FzAUBkwVM9JfNsfCkf7NnsYpRFMKkS46BYgfBVXYatSw`.
+  (As of 28 Nov 2026, dial.to, which the app's "Open as Blink" button points to, returns "deployment paused", so the
+  Blink card can't be opened there right now. The Action endpoint itself is unaffected.)
 
 ---
 

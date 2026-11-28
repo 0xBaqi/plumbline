@@ -3,7 +3,7 @@ import { Keypair, VersionedTransaction } from "@solana/web3.js";
 import fs from "node:fs";
 
 export const SITE = process.env.SITE || "https://plumbline.baronal.xyz";
-export const W = 1280, H = 720, SCALE = 1.5; // 1920x1080 output
+export const W = 1280, H = 720, SCALE = 1.5; // Playwright records at the CSS-viewport size (DPR ignored); assemble.mjs crops and upscales to 1080p
 
 export function loadKey(path) {
   return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(path, "utf8"))));
@@ -14,7 +14,7 @@ export async function roleContext(browser, kp, role, videoDir) {
   const ctx = await browser.newContext({
     viewport: { width: W, height: H },
     deviceScaleFactor: SCALE,
-    recordVideo: { dir: videoDir, size: { width: 1920, height: 1080 } },
+    recordVideo: { dir: videoDir, size: { width: W, height: H } },
     colorScheme: "dark",
   });
   await ctx.exposeBinding("__demoSign", async (_src, b64list) =>
